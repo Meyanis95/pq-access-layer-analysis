@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 300" width="1180" height="300" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">Who has to do something for a post-quantum account migration</title>
+<desc id="d">Under the user sit five layers with no written path yet: wallet interface, wallet contract, hardware signer, libraries and RPC, apps. Under them, the protocol, being specified by core developers in EIP-8141, EIP-7851 and EIP-8151 and live on the first Hegotá devnet.</desc>
+<text x="590" y="26" text-anchor="middle" font-size="19" fill="#a39e93">the user</text>
+<rect x="10.0" y="44" width="216.0" height="92" rx="12" fill="#43200d" stroke="#fb923c" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="118.0" y="88" text-anchor="middle" font-size="20" font-weight="700" fill="#f2efe8">Wallet interface</text>
+<text x="118.0" y="112" text-anchor="middle" font-size="14" fill="#fb923c">what it checks and shows</text>
+<rect x="246.0" y="44" width="216.0" height="92" rx="12" fill="#43200d" stroke="#fb923c" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="354.0" y="88" text-anchor="middle" font-size="20" font-weight="700" fill="#f2efe8">Wallet contract</text>
+<text x="354.0" y="112" text-anchor="middle" font-size="14" fill="#fb923c">what it accepts</text>
+<rect x="482.0" y="44" width="216.0" height="92" rx="12" fill="#43200d" stroke="#fb923c" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="590.0" y="88" text-anchor="middle" font-size="20" font-weight="700" fill="#f2efe8">Hardware signer</text>
+<text x="590.0" y="112" text-anchor="middle" font-size="14" fill="#fb923c">what it signs</text>
+<rect x="718.0" y="44" width="216.0" height="92" rx="12" fill="#43200d" stroke="#fb923c" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="826.0" y="88" text-anchor="middle" font-size="20" font-weight="700" fill="#f2efe8">Libraries and RPC</text>
+<text x="826.0" y="112" text-anchor="middle" font-size="14" fill="#fb923c">what they offer</text>
+<rect x="954.0" y="44" width="216.0" height="92" rx="12" fill="#43200d" stroke="#fb923c" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="1062.0" y="88" text-anchor="middle" font-size="20" font-weight="700" fill="#f2efe8">Apps</text>
+<text x="1062.0" y="112" text-anchor="middle" font-size="14" fill="#fb923c">what they tolerate</text>
+<rect x="10" y="154" width="1160" height="74" rx="12" fill="#123733" stroke="#5eead4" stroke-width="2"/>
+<text x="42" y="199" font-size="24" font-weight="700" fill="#f2efe8">Protocol</text>
+<text x="152" y="199" font-size="16" fill="#5eead4">· being specified, live on the first Hegotá devnet</text>
+<rect x="814" y="176" width="100" height="30" rx="15" fill="none" stroke="#5eead4" stroke-width="1.5"/>
+<text x="864" y="196" text-anchor="middle" font-size="14" fill="#f2efe8">EIP-8141</text>
+<rect x="926" y="176" width="100" height="30" rx="15" fill="none" stroke="#5eead4" stroke-width="1.5"/>
+<text x="976" y="196" text-anchor="middle" font-size="14" fill="#f2efe8">EIP-7851</text>
+<rect x="1038" y="176" width="100" height="30" rx="15" fill="none" stroke="#5eead4" stroke-width="1.5"/>
+<text x="1088" y="196" text-anchor="middle" font-size="14" fill="#f2efe8">EIP-8151</text>
+<rect x="10" y="258" width="24" height="14" rx="4" fill="#123733" stroke="#5eead4" stroke-width="2"/>
+<text x="44" y="271" font-size="15" fill="#a39e93">being specified by core devs</text>
+<rect x="300" y="258" width="24" height="14" rx="4" fill="#43200d" stroke="#fb923c" stroke-width="2" stroke-dasharray="5 3"/>
+<text x="334" y="271" font-size="15" fill="#a39e93">no path written for it yet</text>
+</svg>
