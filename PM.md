@@ -28,6 +28,8 @@ From running, not from reading. The scripts write their results to `runs/` and `
 9. A contract that forwards a fixed 3,000 gas to `ecrecover` rejects every signer from fork day; a migrated signer is rejected unless it vouches in its own transaction ([O-11](observations/O-11.md)).
 10. A migration needs no frame transaction: one EIP-7702 transaction retires the key for 67,665 gas. With a delegate that takes its key from a frame claim, the account ends retired with no key ([R-14](risks/R-14.md)).
 11. `SETSELFDELEGATE` halts in an account that is not delegated; two changes of delegate in one transaction end on the second, and storage is kept.
+12. A migration with no frame transaction and a proved key works: one EIP-7702 transaction, the leanSPHINCS signature verified in contract code, 377,952 gas against 532,054 for the frame variant ([C-9.1](requirements/C-9.1.md)). The Solidity verifier costs 17,966,699 gas to deploy, once.
+13. `isValidSignature` with the new key works through the same verifier; a direct call is estimated at 390,174 gas ([C-5.6](requirements/C-5.6.md)).
 
 ## To do
 
@@ -35,8 +37,7 @@ From running, not from reading. The scripts write their results to `runs/` and `
 - [ ] Get feedback from wallet teams. 
 - [ ] Decide whether to cut the requirements that only restate an EIP and link to the EIP instead.
 - [ ] Name a maintainer and a contact for results shared privately.
-- [ ] Run a delegate that verifies leanSPHINCS in contract code: migration without frames with a proved key (X6, [C-9.1](requirements/C-9.1.md)).
-- [ ] Add `isValidSignature` to the test delegate and test message signing after migration ([Q-5](open-questions/Q-5.md)).
+- [ ] Message signing after migration: what a wallet returns to an app, and how the signed hash is kept apart from a transaction's signature hash ([Q-5](open-questions/Q-5.md)).
 - [ ] Run against a second client locally, to name which client does what on receipts and pool admission.
 - [ ] Probe the public mempool rules one by one.
 - [ ] Write the missing parts of the path: an old key on a hardware signer, replacing the post-quantum key, ERC-4337, what the wallet returns to apps.

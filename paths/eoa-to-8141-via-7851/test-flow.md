@@ -98,7 +98,7 @@ A verifier contract that checks `ecrecover(...) == signer`, tested before and af
 
 ### Chains that run only part of the scope
 
-Another chain may run EIP-7702 and EIP-7851 without frame transactions, or EIP-7851 without EIP-8151. X1 to X5: [`localnet/other_chains_flow.py`](../../localnet/other_chains_flow.py).
+Another chain may run EIP-7702 and EIP-7851 without frame transactions, or EIP-7851 without EIP-8151. X1 to X5: [`localnet/other_chains_flow.py`](../../localnet/other_chains_flow.py). X6 and M5: [`localnet/contract_verified_flow.py`](../../localnet/contract_verified_flow.py).
 
 | # | Do | Expected | Entry |
 |---|---|---|---|
@@ -108,6 +108,8 @@ Another chain may run EIP-7702 and EIP-7851 without frame transactions, or EIP-7
 | X4 | Two `SETSELFDELEGATE` calls in two frames of one transaction, naming two delegates | `eth_getCode(account)` is `0xef0101 || second delegate named` | [W-8.2](../../requirements/W-8.2.md) |
 | X5 | Read the stored key after X4 | Unchanged | [W-8.2](../../requirements/W-8.2.md) |
 | X6 | X2 with a delegate that verifies the leanSPHINCS signature in contract code before storing the key | Retired, with `keccak256(pk)` stored | [C-9.1](../../requirements/C-9.1.md) |
+| X6b | Where frames exist, send a frame transaction from that account with a leanSPHINCS proof only | Included | [C-9.1](../../requirements/C-9.1.md) |
+| X6c | X6 with an invalid signature | Reverts; no key stored; code is `0xef0100 || delegate`: delegated, not retired | [C-9.1](../../requirements/C-9.1.md) |
 | X7 | On a chain with EIP-7851 and without EIP-8151: call a token's `permit` with a signature of the old key after migration | Accepted: the old key still signs for contracts there | [R-13](../../risks/R-13.md) |
 | X8 | On a chain with EIP-7702 and without EIP-7851: send a type 4 transaction signed by the old key from the delegated account | Included: the old key cannot be retired there | [R-13](../../risks/R-13.md) |
 
@@ -135,4 +137,4 @@ Each is a risk turned into a test. Run them before the happy path counts for any
 - **Real proofs.** The reference signer, `evm/sphincs.py` in [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), is enough for tests: about 20 seconds per signature. A wallet needs one in its own language ([G-7](../../gaps/G-7.md)).
 - **Gas limits.** Set by hand until nodes estimate them ([G-8](../../gaps/G-8.md)); proof frames have exact values ([T-6.5](../../requirements/T-6.5.md)).
 
-Which checks ran: B0 to B4, A1 to A5, M1, M3, M6, M7, E1 to E6, X1 to X5, F1 to F3, F6. Not run: the ones that test a wallet's interface (F4, F5, F9, F10), the mempool ones (F7, F8), M2, M4, M5, X6 (needs a delegate that verifies leanSPHINCS in contract code), and X7 and X8 (no such chain to run on).
+Which checks ran, on a local chain and on hegota-devnet-0: B0 to B4, A1 to A5, M1, M3, M5 to M7, E1 to E6, X1 to X6, F1 to F3, F6. Not run: the ones that test a wallet's interface (F4, F5, F9, F10), the mempool ones (F7, F8), M2, M4, and X7 and X8 (no such chain to run on).

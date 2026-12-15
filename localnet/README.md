@@ -18,7 +18,7 @@ These scripts execute the [test flow](../paths/eoa-to-8141-via-7851/test-flow.md
 ```sh
 git clone --depth 1 --branch hegota-devnet-0 https://github.com/ethereum/go-ethereum
 cd go-ethereum && go build -o geth-hegota ./cmd/geth
-./geth-hegota --dev --datadir ./data --http --http.api eth,net,web3,debug,txpool
+./geth-hegota --dev --dev.gaslimit 100000000 --datadir ./data --http --http.api eth,net,web3,debug,txpool
 ```
 
 Other public testnets with frame transactions run an earlier format (see [R-12](../risks/R-12.md)); do not test against them.
@@ -56,6 +56,7 @@ The first run generates a leanSPHINCS key (about two minutes in pure Python) and
 | `pq.py` | The reference leanSPHINCS signer, with a cache |
 | `run_flow.py` | The checks: variant B, variant A, after migration, cases that must fail |
 | `eip8151_flow.py` | EIP-8151 through a signature-checking contract: fixed gas, before and after migration, vouching |
+| `contract_verified_flow.py` | Migration with no frame transaction and a key proved in contract code, then `isValidSignature`. Needs Foundry to compile the lean-sphincs verifier, and a block gas limit above 18 million (`--dev.gaslimit` on a local chain) |
 | `other_chains_flow.py` | Outside the main path: `SETSELFDELEGATE` from an account that is not delegated, migration with no frame transaction, two changes of delegate in one transaction |
 
 ## The test delegate

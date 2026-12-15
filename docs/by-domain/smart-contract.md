@@ -225,11 +225,12 @@ A delegate used on a chain without EIP-8141 stores the post-quantum key only aft
 **Detail**
 
 - `HASCLAIM` has nothing to read outside a frame transaction. A delegate that relies on it cannot prove a key there.
-- ethereum/lean-sphincs holds a Solidity verifier. We have not run it in this flow.
+- Run on 2026-12-15, on a local chain and on hegota-devnet-0, with the Solidity verifier of ethereum/lean-sphincs (11,535 bytes) and a test delegate that calls it: the migration used 377,952 gas.
+- Deploying that verifier used 17,966,699 gas, almost all of it state gas. The transaction carried a limit of 25,000,000 and both nodes accepted it, above the 16,777,216 cap of EIP-7825; a block gas limit under 18 million refuses it.
 - The same code path serves `isValidSignature` ([C-5.6](C-5.6.md)).
 
 **How to check**
 
-On a local chain, send one type 4 transaction that installs the delegation and calls the setup and retire functions with a leanSPHINCS signature. Expected: code is `0xef0101 || delegate` and the key slot holds `keccak256(pk)`. Then repeat with an invalid signature. Expected: the transaction reverts and the code is unchanged.
+On a local chain, send one type 4 transaction that installs the delegation and calls the setup and retire functions with a leanSPHINCS signature. Expected: code is `0xef0101 || delegate` and the key slot holds `keccak256(pk)`. Then repeat with an invalid signature. Expected: the call reverts and no key is stored. The authorization of the type 4 transaction still applies, so the code reads `0xef0100 || delegate`: delegated, with the old key still in control.
 
 Linked: [R-14](../../risks/R-14.md), [Q-14](../../open-questions/Q-14.md)
