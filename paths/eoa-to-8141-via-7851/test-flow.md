@@ -96,6 +96,10 @@ A verifier contract that checks `ecrecover(...) == signer`, tested before and af
 | E5 | The migrated account vouches for that signature and calls the contract in one transaction | Accepted | [C-5.8](../../requirements/C-5.8.md) |
 | E6 | Verify the signature again afterwards | Rejected | [C-5.8](../../requirements/C-5.8.md) |
 
+### Real contracts and what the user holds
+
+USDC, Permit2, UNI, a Safe and a fixed-signer wallet, copied from mainnet and tested with a plain and a migrated account: see [stakes.md](stakes.md) (checks U, R, G, W, P).
+
 ### Chains that run only part of the scope
 
 Another chain may run EIP-7702 and EIP-7851 without frame transactions, or EIP-7851 without EIP-8151. X1 to X5: [`localnet/other_chains_flow.py`](../../localnet/other_chains_flow.py). X6 and M5: [`localnet/contract_verified_flow.py`](../../localnet/contract_verified_flow.py).
