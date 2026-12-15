@@ -17,6 +17,7 @@
 | [C-5.6](../requirements/C-5.6.md) | Answer isValidSignature with the new key | smart-contract | Proposed | local |
 | [C-5.7](../requirements/C-5.7.md) | Keep a path to SETSELFDELEGATE, or say the delegate is permanent | smart-contract | Derived | review |
 | [C-5.8](../requirements/C-5.8.md) | If the delegate vouches, vouch for one checked signature | smart-contract | EIP | local |
+| [C-9.1](../requirements/C-9.1.md) | Verify the new key in contract code where frame claims do not exist | smart-contract | Proposed | local |
 | [H-4.1](../requirements/H-4.1.md) | Generate, hold and sign with the leanSPHINCS key on the device | hardware-signer | Proposed | no |
 | [T-6.1](../requirements/T-6.1.md) | Encode the type 0x06 payload exactly | tooling | EIP | vectors |
 | [T-6.2](../requirements/T-6.2.md) | Compute the signature hash with proofs elided | tooling | EIP | vectors |
@@ -51,6 +52,7 @@
 | [W-8.2](../requirements/W-8.2.md) | Rotate the delegate with the same care as the migration | wallet-interface | EIP | local |
 | [W-9.1](../requirements/W-9.1.md) | Track the account per chain | wallet-interface | Proposed | review |
 | [W-9.2](../requirements/W-9.2.md) | Repeat the path on each chain, with the delegate that exists there | wallet-interface | Proposed | no |
+| [W-9.3](../requirements/W-9.3.md) | Know which parts of the scope a chain runs before proposing migration there | wallet-interface | Proposed | no |
 
 ## Risks
 
@@ -68,6 +70,8 @@
 | [R-10](../risks/R-10.md) | The user is led to a delegate they do not control | funds-lost |
 | [R-11](../risks/R-11.md) | The transaction is valid but nobody relays it | transaction-stuck |
 | [R-12](../risks/R-12.md) | The stack is built against another revision | transaction-stuck |
+| [R-13](../risks/R-13.md) | A chain runs only part of the scope | funds-lost |
+| [R-14](../risks/R-14.md) | Migrated without frames, the new key was never proved | funds-locked |
 
 ## Gaps
 
@@ -100,6 +104,7 @@
 | [Q-11](../open-questions/Q-11.md) | Should a secp256k1 claim of a migrated account still hold? | open |
 | [Q-12](../open-questions/Q-12.md) | Will the ecrecover price be lowered? | open |
 | [Q-13](../open-questions/Q-13.md) | In variant A, how does the delegate get its first key? | open |
+| [Q-14](../open-questions/Q-14.md) | Who submits a migrated account's transactions on a chain without frame transactions? | open |
 
 ## Observations
 

@@ -2,7 +2,7 @@
 
     V       a "permit-like" verifier: accepts if ecrecover(hash, v, r, s) == signer, with a caller-chosen gas for the call
     D       the test delegate of lib.py, plus vouchAndCall: vouch for one signature, call V, clear the vouch
-Ids E1 to E8 are recorded in runs/. Run after starting a chain (see README.md)."""
+Run after starting a chain (see README.md)."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *

@@ -10,7 +10,7 @@ Three levels, by what you need:
 | 2. Account state | An RPC endpoint | Where an account is on the path, and whether a delegate is safe to name |
 | 3. End to end | A network that runs the Hegotá scope, a delegate contract, a leanSPHINCS signer | The migration itself, and the failure cases |
 
-All three run today. Level 3 was run by us on 2026-12-14, for the checks that concern the chain, on a local single-node chain ([record](../../runs/2026-12-14-local-geth.md)) and on hegota-devnet-0 ([record](../../runs/2026-12-14-hegota-devnet-0.md)). Scripts in [`localnet/`](../../localnet/README.md).
+All three run today. Level 3 was run by us on 2026-12-14, for the checks that concern the chain, on a local single-node chain and on hegota-devnet-0. Scripts in [`localnet/`](../../localnet/README.md).
 
 ## Level 1: encoding fixtures
 
@@ -86,7 +86,7 @@ Step A2 rests on an open question ([Q-13](../../open-questions/Q-13.md)).
 
 ### EIP-8151 through a contract
 
-A verifier contract that checks `ecrecover(...) == signer`, tested before and after the signer migrates: [`localnet/eip8151_flow.py`](../../localnet/eip8151_flow.py), results in [runs/2026-12-14-eip-8151.md](../../runs/2026-12-14-eip-8151.md).
+A verifier contract that checks `ecrecover(...) == signer`, tested before and after the signer migrates: [`localnet/eip8151_flow.py`](../../localnet/eip8151_flow.py).
 
 | # | Do | Expected | Requirement |
 |---|---|---|---|
@@ -95,6 +95,21 @@ A verifier contract that checks `ecrecover(...) == signer`, tested before and af
 | E4 | Verify the same signature after the signer migrated | Rejected | [W-8.1](../../requirements/W-8.1.md) |
 | E5 | The migrated account vouches for that signature and calls the contract in one transaction | Accepted | [C-5.8](../../requirements/C-5.8.md) |
 | E6 | Verify the signature again afterwards | Rejected | [C-5.8](../../requirements/C-5.8.md) |
+
+### Chains that run only part of the scope
+
+Another chain may run EIP-7702 and EIP-7851 without frame transactions, or EIP-7851 without EIP-8151. X1 to X5: [`localnet/other_chains_flow.py`](../../localnet/other_chains_flow.py).
+
+| # | Do | Expected | Entry |
+|---|---|---|---|
+| X1 | A regular contract executes `SETSELFDELEGATE`, directly and through `DELEGATECALL` | Halts; its code does not change | [W-7.1](../../requirements/W-7.1.md) |
+| X2 | No frame transaction: one type 4 transaction installs the delegation and calls the function that executes `SETSELFDELEGATE` | `eth_getCode(account)` is `0xef0101 || delegate` | [C-9.1](../../requirements/C-9.1.md) |
+| X3 | Read the key stored after X2, with a delegate that takes its key from a frame claim | None: the account is retired with no key. Throwaway account only | [R-14](../../risks/R-14.md) |
+| X4 | Two `SETSELFDELEGATE` calls in two frames of one transaction, naming two delegates | `eth_getCode(account)` is `0xef0101 || second delegate named` | [W-8.2](../../requirements/W-8.2.md) |
+| X5 | Read the stored key after X4 | Unchanged | [W-8.2](../../requirements/W-8.2.md) |
+| X6 | X2 with a delegate that verifies the leanSPHINCS signature in contract code before storing the key | Retired, with `keccak256(pk)` stored | [C-9.1](../../requirements/C-9.1.md) |
+| X7 | On a chain with EIP-7851 and without EIP-8151: call a token's `permit` with a signature of the old key after migration | Accepted: the old key still signs for contracts there | [R-13](../../risks/R-13.md) |
+| X8 | On a chain with EIP-7702 and without EIP-7851: send a type 4 transaction signed by the old key from the delegated account | Included: the old key cannot be retired there | [R-13](../../risks/R-13.md) |
 
 ### Cases that must fail
 
@@ -120,4 +135,4 @@ Each is a risk turned into a test. Run them before the happy path counts for any
 - **Real proofs.** The reference signer, `evm/sphincs.py` in [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), is enough for tests: about 20 seconds per signature. A wallet needs one in its own language ([G-7](../../gaps/G-7.md)).
 - **Gas limits.** Set by hand until nodes estimate them ([G-8](../../gaps/G-8.md)); proof frames have exact values ([T-6.5](../../requirements/T-6.5.md)).
 
-Which checks ran: B0 to B4, A1 to A5, M1, M3, M6, M7, F1 to F3, F6. Not run: the ones that test a wallet's interface (F4, F5, F9, F10), the mempool ones (F7, F8), and M2, M4, M5.
+Which checks ran: B0 to B4, A1 to A5, M1, M3, M6, M7, E1 to E6, X1 to X5, F1 to F3, F6. Not run: the ones that test a wallet's interface (F4, F5, F9, F10), the mempool ones (F7, F8), M2, M4, M5, X6 (needs a delegate that verifies leanSPHINCS in contract code), and X7 and X8 (no such chain to run on).

@@ -142,6 +142,7 @@ Retiring the key changes what the account can do in contracts that check its sig
 - [R-5](../../risks/R-5.md) The key is a signer somewhere else
 - [R-6](../../risks/R-6.md) Someone relied on a signature that stops counting
 - [R-7](../../risks/R-7.md) The old key still works somewhere
+- [R-13](../../risks/R-13.md) A chain runs only part of the scope
 <!-- /requirements -->
 
 ## Step 3. Propose and explain
@@ -166,6 +167,7 @@ The requirements of this step are interface invariants: what must hold on screen
 - [R-5](../../risks/R-5.md) The key is a signer somewhere else
 - [R-7](../../risks/R-7.md) The old key still works somewhere
 - [R-10](../../risks/R-10.md) The user is led to a delegate they do not control
+- [R-13](../../risks/R-13.md) A chain runs only part of the scope
 <!-- /requirements -->
 
 ## Step 4. Create the post-quantum key
@@ -249,6 +251,7 @@ This is the last point at which the old key can still undo everything. It is als
 - [R-9](../../risks/R-9.md) The new key is lost
 - [R-11](../../risks/R-11.md) The transaction is valid but nobody relays it
 - [R-12](../../risks/R-12.md) The stack is built against another revision
+- [R-14](../../risks/R-14.md) Migrated without frames, the new key was never proved
 <!-- /requirements -->
 
 ## Step 7. Retire the old key
@@ -267,6 +270,7 @@ This is the last point at which the old key can still undo everything. It is als
 - [R-1](../../risks/R-1.md) The delegate accepts only the account's own ECDSA key
 - [R-2](../../risks/R-2.md) The delegate cannot run
 - [R-3](../../risks/R-3.md) ECDSA is retired but the wallet holds no key
+- [R-14](../../risks/R-14.md) Migrated without frames, the new key was never proved
 <!-- /requirements -->
 
 ## Step 8. Live with it
@@ -301,11 +305,18 @@ What changes after migration: message signing, rotating the delegate, and what a
 
 - [W-9.1](../../requirements/W-9.1.md) Track the account per chain *(Proposed)*
 - [W-9.2](../../requirements/W-9.2.md) Repeat the path on each chain, with the delegate that exists there *(Proposed)*
+- [W-9.3](../../requirements/W-9.3.md) Know which parts of the scope a chain runs before proposing migration there *(Proposed)*
+
+**Smart contract (the wallet's delegate code)**
+
+- [C-9.1](../../requirements/C-9.1.md) Verify the new key in contract code where frame claims do not exist *(Proposed)*
 
 **Can go wrong**
 
 - [R-2](../../risks/R-2.md) The delegate cannot run
 - [R-7](../../risks/R-7.md) The old key still works somewhere
+- [R-13](../../risks/R-13.md) A chain runs only part of the scope
+- [R-14](../../risks/R-14.md) Migrated without frames, the new key was never proved
 <!-- /requirements -->
 
 ---

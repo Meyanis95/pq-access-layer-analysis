@@ -56,6 +56,7 @@ The first run generates a leanSPHINCS key (about two minutes in pure Python) and
 | `pq.py` | The reference leanSPHINCS signer, with a cache |
 | `run_flow.py` | The checks: variant B, variant A, after migration, cases that must fail |
 | `eip8151_flow.py` | EIP-8151 through a signature-checking contract: fixed gas, before and after migration, vouching |
+| `other_chains_flow.py` | Outside the main path: `SETSELFDELEGATE` from an account that is not delegated, migration with no frame transaction, two changes of delegate in one transaction |
 
 ## The test delegate
 
@@ -70,4 +71,4 @@ It has no `isValidSignature`, no second key, no recovery, and no check on the ad
 
 ## Results so far
 
-[runs/2026-12-14-local-geth.md](../runs/2026-12-14-local-geth.md) [runs/2026-12-14-hegota-devnet-0.md](../runs/2026-12-14-hegota-devnet-0.md) and [runs/2026-12-14-eip-8151.md](../runs/2026-12-14-eip-8151.md).
+Summarised in [PM.md](../PM.md). Each script writes its results to `localnet/.cache/`, which git ignores.

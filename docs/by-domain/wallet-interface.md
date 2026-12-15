@@ -36,6 +36,7 @@ Copy this table and fill the last column: met, not met, not applicable, or could
 | [W-8.2](#w-82-rotate-the-delegate-with-the-same-care-as-the-migration) | Rotate the delegate with the same care as the migration | EIP | on a local network | |
 | [W-9.1](#w-91-track-the-account-per-chain) | Track the account per chain | Proposed | today, by reading code or the interface | |
 | [W-9.2](#w-92-repeat-the-path-on-each-chain-with-the-delegate-that-exists-there) | Repeat the path on each chain, with the delegate that exists there | Proposed | not yet: nothing can check it | |
+| [W-9.3](#w-93-know-which-parts-of-the-scope-a-chain-runs-before-proposing-migration-there) | Know which parts of the scope a chain runs before proposing migration there | Proposed | not yet: nothing can check it | |
 
 ## W-1.1 Classify the account from its raw code, per chain
 
@@ -593,3 +594,24 @@ On each further chain the wallet runs the path again from step 1 and checks that
 Nothing to check against yet: no second chain supports the path ([Q-10](../../open-questions/Q-10.md)). The unit test: with the delegate address empty on the second chain, the wallet refuses to name it there.
 
 Linked: [R-2](../../risks/R-2.md)
+
+## W-9.3 Know which parts of the scope a chain runs before proposing migration there
+
+Path `eoa-to-8141-via-7851`, step 9. Status: Proposed. Can be checked: not yet: nothing can check it. File: [W-9.3](../../requirements/W-9.3.md).
+
+For each chain the wallet records separately whether it runs EIP-8141, EIP-7851 and EIP-8151, and states on that chain only what the supported set retires.
+
+**Detail**
+
+| Chain runs | What the wallet may say there |
+|---|---|
+| EIP-7702 only | Delegated. The old key still controls the account. |
+| EIP-7851, no EIP-8151 | The old key no longer sends transactions. It still signs for contracts. |
+| EIP-7851 and EIP-8151, no EIP-8141 | Retired, if the delegate verified the new key in contract code ([C-9.1](C-9.1.md)). |
+| All three | Retired. |
+
+**How to check**
+
+Nothing to check against yet: no second chain supports any subset ([Q-10](../../open-questions/Q-10.md)). The unit test: with a chain marked as running EIP-7851 without EIP-8151, the wallet does not show the old key as retired for signatures.
+
+Linked: [R-13](../../risks/R-13.md), [R-14](../../risks/R-14.md), [Q-10](../../open-questions/Q-10.md)

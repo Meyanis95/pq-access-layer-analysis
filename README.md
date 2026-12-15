@@ -13,7 +13,7 @@ Still WIP. Where things stand and what is left to do: [PM.md](PM.md).
 
 - **Read the path:** [paths/eoa-to-8141-via-7851](paths/eoa-to-8141-via-7851/README.md). One migration, nine steps, what each domain must do and what can go wrong.
 - **Check your stack:** open your domain's checklist in [docs/by-domain](docs/by-domain/) and fill it in.
-- **Run it:** [localnet/](localnet/README.md) executes the migration on hegota-devnet-0 or on a local chain. Results so far are in [runs/](runs/).
+- **Run it:** [localnet/](localnet/README.md) executes the migration on hegota-devnet-0 or on a local chain. Findings so far are in [PM.md](PM.md).
 - **Tell us what breaks:** [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What is here
@@ -24,7 +24,6 @@ Still WIP. Where things stand and what is left to do: [PM.md](PM.md).
 | `requirements/`, `risks/`, `gaps/`, `open-questions/`, `observations/` | One file per item. [docs/index.md](docs/index.md) lists them all |
 | `docs/` | Generated: a checklist per domain |
 | `localnet/` | Scripts and a test delegate to run the path on a chain |
-| `runs/` | What each run showed |
 | `tools/` | `build.py` checks every entry; `flow.py` is a reference encoder for frame transactions |
 
 Each requirement says where it comes from (`eip`, `derived` or `proposed`) and whether it can be checked today. The rules for entries are in [AGENTS.md](AGENTS.md).

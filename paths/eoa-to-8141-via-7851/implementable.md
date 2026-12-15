@@ -2,7 +2,7 @@
 
 Read on 2026-12-13. "Today" means with released tools and a network a team can reach.
 
-Short answer: the chain side of the path runs today on a local chain. We ran both variants end to end on 2026-12-14, on a local chain and on hegota-devnet-0, with a delegate in raw assembly and the reference signer ([run records](../../runs/)). What a team cannot do yet is build it with released tools: no compiler, no library release, no signer in a wallet's language. Step 2 has no data source, and steps 8 and 9 wait on open questions.
+Short answer: the chain side of the path runs today on a local chain. We ran both variants end to end on 2026-12-14, on a local chain and on hegota-devnet-0, with a delegate in raw assembly and the reference signer. What a team cannot do yet is build it with released tools: no compiler, no library release, no signer in a wallet's language. Step 2 has no data source, and steps 8 and 9 wait on open questions.
 
 | Step | Can be built | Can be tested on | Blocked or slowed by |
 |---|---|---|---|
@@ -35,6 +35,6 @@ What we are waiting on, and from whom, is in [PM.md](../../PM.md).
 
 ## Not confirmed by us
 
-- Which client did what on the devnet: its RPC is load-balanced and does not say. Clients already disagree on receipts and on pool admission ([devnet run](../../runs/2026-12-14-hegota-devnet-0.md)).
+- Which client did what on the devnet: its RPC is load-balanced and does not say. Clients already disagree on receipts and on pool admission ([O-9](../../observations/O-9.md), [O-10](../../observations/O-10.md)).
 - The public mempool rules, one by one. The transactions of migrated accounts were relayed and included on the devnet, which answers [Q-7](../../open-questions/Q-7.md) for that network on that day; no transaction was built to probe each rule.
 - Everything that concerns a wallet's interface.

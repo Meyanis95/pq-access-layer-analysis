@@ -147,6 +147,6 @@ The verifier costs (3,000 and 21,200) are in the Protocol Verifiers table. That 
 
 **How to check**
 
-On a local chain, send a transfer with a secp256k1 proof frame limited to 3,100: included. Send the same with 3,099: rejected with "proof frame cannot cover its verifier". Repeat with 21,300 and 21,299 for leanSPHINCS. Run on go-ethereum `hegota-devnet-0` on 2026-12-14 ([run record](../../runs/2026-12-14-local-geth.md)).
+On a local chain, send a transfer with a secp256k1 proof frame limited to 3,100: included. Send the same with 3,099: rejected with "proof frame cannot cover its verifier". Repeat with 21,300 and 21,299 for leanSPHINCS. Run on go-ethereum `hegota-devnet-0` on 2026-12-14.
 
 Linked: [R-11](../../risks/R-11.md), [G-8](../../gaps/G-8.md)

@@ -15,7 +15,7 @@ Project notes: current state, what is left, what we are waiting on. Updated 2026
 
 ## Findings so far
 
-From running, not from reading. Details in `runs/`.
+From running, not from reading. The scripts write their results to `runs/` and `localnet/.cache/`, both kept local.
 
 1. A wallet that names a delegate without checking it holds code bricks the account ([O-8](observations/O-8.md)).
 2. An account can read as migrated on chain and still obey the old key ([O-7](observations/O-7.md)).
@@ -26,6 +26,8 @@ From running, not from reading. Details in `runs/`.
 7. Clients disagree on which invalid transactions enter the pool ([O-10](observations/O-10.md)).
 8. Cost: a post-quantum transfer is 385,056 gas against 21,000; the migration is 532,054; funding a new address is 204,600.
 9. A contract that forwards a fixed 3,000 gas to `ecrecover` rejects every signer from fork day; a migrated signer is rejected unless it vouches in its own transaction ([O-11](observations/O-11.md)).
+10. A migration needs no frame transaction: one EIP-7702 transaction retires the key for 67,665 gas. With a delegate that takes its key from a frame claim, the account ends retired with no key ([R-14](risks/R-14.md)).
+11. `SETSELFDELEGATE` halts in an account that is not delegated; two changes of delegate in one transaction end on the second, and storage is kept.
 
 ## To do
 
@@ -33,6 +35,7 @@ From running, not from reading. Details in `runs/`.
 - [ ] Get feedback from wallet teams. 
 - [ ] Decide whether to cut the requirements that only restate an EIP and link to the EIP instead.
 - [ ] Name a maintainer and a contact for results shared privately.
+- [ ] Run a delegate that verifies leanSPHINCS in contract code: migration without frames with a proved key (X6, [C-9.1](requirements/C-9.1.md)).
 - [ ] Add `isValidSignature` to the test delegate and test message signing after migration ([Q-5](open-questions/Q-5.md)).
 - [ ] Run against a second client locally, to name which client does what on receipts and pool admission.
 - [ ] Probe the public mempool rules one by one.

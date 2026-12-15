@@ -16,6 +16,7 @@ Copy this table and fill the last column: met, not met, not applicable, or could
 | [C-5.6](#c-56-answer-isvalidsignature-with-the-new-key) | Answer isValidSignature with the new key | Proposed | on a local network | |
 | [C-5.7](#c-57-keep-a-path-to-setselfdelegate-or-say-the-delegate-is-permanent) | Keep a path to SETSELFDELEGATE, or say the delegate is permanent | Derived | today, by reading code or the interface | |
 | [C-5.8](#c-58-if-the-delegate-vouches-vouch-for-one-checked-signature) | If the delegate vouches, vouch for one checked signature | EIP | on a local network | |
+| [C-9.1](#c-91-verify-the-new-key-in-contract-code-where-frame-claims-do-not-exist) | Verify the new key in contract code where frame claims do not exist | Proposed | on a local network | |
 
 ## C-5.1 Approve only on a check that binds every sender frame
 
@@ -214,3 +215,21 @@ slot = keccak256(VOUCH_PREFIX + hash + v + r + s)   # in the account's own trans
 Official tests `test_vouched_signatures.py` in https://github.com/ethereum/execution-specs/tree/devnets/hegota/0/tests/bogota/eip8151_account_code_restricted_ecrecover
 
 Linked: [Q-6](../../open-questions/Q-6.md)
+
+## C-9.1 Verify the new key in contract code where frame claims do not exist
+
+Path `eoa-to-8141-via-7851`, step 9. Status: Proposed. Can be checked: on a local network. File: [C-9.1](../../requirements/C-9.1.md).
+
+A delegate used on a chain without EIP-8141 stores the post-quantum key only after verifying a leanSPHINCS signature of that key in its own code, and executes `SETSELFDELEGATE` only once a key is stored.
+
+**Detail**
+
+- `HASCLAIM` has nothing to read outside a frame transaction. A delegate that relies on it cannot prove a key there.
+- ethereum/lean-sphincs holds a Solidity verifier. We have not run it in this flow.
+- The same code path serves `isValidSignature` ([C-5.6](C-5.6.md)).
+
+**How to check**
+
+On a local chain, send one type 4 transaction that installs the delegation and calls the setup and retire functions with a leanSPHINCS signature. Expected: code is `0xef0101 || delegate` and the key slot holds `keccak256(pk)`. Then repeat with an invalid signature. Expected: the transaction reverts and the code is unchanged.
+
+Linked: [R-14](../../risks/R-14.md), [Q-14](../../open-questions/Q-14.md)
