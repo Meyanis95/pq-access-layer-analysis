@@ -11,6 +11,7 @@ Still WIP. Where things stand and what is left to do: [PM.md](PM.md).
 
 ## Use it
 
+- **Start with the invariants:** [what must hold in any wallet](paths/eoa-to-8141-via-7851/invariants.md), thirteen rules, each with the run that shows what breaks without it.
 - **Read the path:** [paths/eoa-to-8141-via-7851](paths/eoa-to-8141-via-7851/README.md). One migration, nine steps, what each domain must do and what can go wrong.
 - **Check your stack:** open your domain's checklist in [docs/by-domain](docs/by-domain/) and fill it in.
 - **Run it:** [localnet/](localnet/README.md) executes the migration on hegota-devnet-0 or on a local chain. Findings so far are in [PM.md](PM.md).
