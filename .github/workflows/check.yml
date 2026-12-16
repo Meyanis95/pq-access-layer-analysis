@@ -11,9 +11,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: The checker accepts the examples and rejects the broken ones
+      - name: The checker rejects broken entries
         run: python3 tools/build.py --selftest
-      - name: Every entry is valid and docs/ is up to date
+      - name: Every entry is valid and every link resolves
         run: python3 tools/build.py --check
       - name: The reference encoder reproduces the official vectors
         run: python3 tools/flow.py --selftest

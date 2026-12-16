@@ -1,410 +1,204 @@
 #!/usr/bin/env python3
-"""Check every entry of the repo and generate the read-only views.
+"""Check the entries of the repo and every link between its pages.
 
-    python3 tools/build.py              check all entries, rewrite generated files
-    python3 tools/build.py --check      check all entries, fail if a generated file is stale
-    python3 tools/build.py --selftest   prove the rules accept the examples and reject the broken ones
+    python3 tools/build.py --check      check everything (the default)
+    python3 tools/build.py --selftest   prove the rules reject broken entries
 
-Generated: docs/, and the requirement lists between markers in each paths/<path>/README.md.
-Standard library only. The rules it enforces are described in AGENTS.md.
+Entries live in five files at the root: requirements.md, risks.md, gaps.md, open-questions.md, observations.md.
+Nothing is generated. Standard library only. The rules are described in AGENTS.md.
 """
+import os
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-
-DOMAINS = {
-    "W": "wallet-interface",
-    "C": "smart-contract",
-    "H": "hardware-signer",
-    "T": "tooling",
-    "A": "apps",
-}
-DOMAIN_TITLES = {
-    "wallet-interface": "Wallet interface",
-    "smart-contract": "Smart contract (the wallet's delegate code)",
-    "hardware-signer": "Hardware signer",
-    "tooling": "Tooling (libraries, RPC, simulation)",
-    "apps": "Apps",
-}
-STATUS_TITLES = {"eip": "EIP", "derived": "Derived", "proposed": "Proposed"}
-CHECKABLE = {
-    "review": "today, by reading code or the interface",
-    "vectors": "today, against published test vectors",
-    "local": "on a local network",
-    "devnet": "on hegota-devnet-0, once it is open",
-    "no": "not yet: nothing can check it",
-}
+DOMAINS = {"W": "wallet-interface", "C": "smart-contract", "H": "hardware-signer", "T": "tooling", "A": "apps"}
 SOURCE_URL = re.compile(r"https://github\.com/ethereum/EIPs/blob/[0-9a-f]{7,40}/EIPS/eip-\d+\.md#[a-z0-9-]+")
-
-# kind -> folder, id pattern, required fields, optional fields, enumerated fields, list fields, required sections
+REQ, OTHER = r"[WCHTA]-\d+\.\d+", r"[RGQO]-\d+"
+# file -> id pattern, allowed values of the facts line, lines that must be there, bold sections that must be there
 KINDS = {
-    "requirement": dict(
-        folder="requirements", pattern=r"[WCHTA]-\d+\.\d+",
-        required=["id", "title", "path", "step", "domain", "kind", "status", "variant", "source", "verify", "checkable"],
-        optional=["source_url"],
-        enums={"domain": set(DOMAINS.values()), "kind": {"rule", "ui-invariant"}, "status": set(STATUS_TITLES),
-               "variant": {"A", "B", "both"}, "checkable": set(CHECKABLE)},
-        lists={"risks": r"R-\d+", "gaps": r"G-\d+", "questions": r"Q-\d+"},
-        sections=["## Requirement", "## How to check"],
-    ),
-    "risk": dict(
-        folder="risks", pattern=r"R-\d+",
-        required=["id", "title", "path", "loss", "source"], optional=[],
-        enums={"loss": {"funds-locked", "funds-lost", "function-lost", "user-misled", "transaction-stuck"}},
-        lists={"steps": r"\d+", "who_prevents": "|".join(DOMAINS.values()), "patterns": r"PQ-\d+"},
-        sections=["## Scenario", "## Prevention"],
-    ),
-    "gap": dict(
-        folder="gaps", pattern=r"G-\d+",
-        required=["id", "title", "where", "status", "exists_in", "tracking"], optional=[],
-        enums={"where": {"front-end-library", "wallet-sdk", "compiler", "node-rpc", "indexer", "contract-library",
-                         "signer-library", "infrastructure"},
-               "status": {"missing", "in-progress", "available"}},
-        lists={"blocks": r"[WCHTA]-\d+\.\d+"},
-        sections=["## What is missing", "## Proposed interface", "## Pseudo-logic"],
-    ),
-    "question": dict(
-        folder="open-questions", pattern=r"Q-\d+",
-        required=["id", "title", "status", "settles"], optional=[],
-        enums={"status": {"open", "settled"}},
-        lists={"affects": r"[WCHTA]-\d+\.\d+"},
-        sections=["## Question", "## Why it matters"],
-    ),
-    "observation": dict(
-        folder="observations", pattern=r"O-\d+",
-        required=["id", "title", "date", "domain", "kind"], optional=[],
-        enums={"domain": set(DOMAINS.values()),
-               "kind": {"failed-scenario", "missing-tool", "unclear-requirement", "works"}},
-        lists={"leads_to": r"[WCHTA]-\d+\.\d+|[RGQ]-\d+"},
-        sections=["## Observed", "## Consequence"],
-    ),
+    "requirements.md": dict(pattern=REQ, lines=["Source", "Verify"], sections=["How to check"], facts=dict(
+        step=None, kind={"rule", "ui-invariant"}, status={"eip", "derived", "proposed"}, variant={"A", "B", "both"},
+        checkable={"review", "vectors", "local", "devnet", "no"})),
+    "risks.md": dict(pattern=r"R-\d+", lines=["Source"], sections=["Scenario", "Prevention"], facts=dict(
+        loss={"funds-locked", "funds-lost", "function-lost", "user-misled", "transaction-stuck"}, steps=None)),
+    "gaps.md": dict(pattern=r"G-\d+", lines=["Exists in", "Tracking"], sections=["What is missing", "Proposed interface", "Pseudo-logic"], facts=dict(
+        where={"front-end-library", "wallet-sdk", "compiler", "node-rpc", "indexer", "contract-library", "signer-library", "infrastructure"},
+        status={"missing", "in-progress", "available"})),
+    "open-questions.md": dict(pattern=r"Q-\d+", lines=["Settled by"], sections=["Question", "Why it matters"], facts=dict(status={"open", "settled"})),
+    "observations.md": dict(pattern=r"O-\d+", lines=[], sections=["Observed", "Consequence"], facts=dict(
+        date=None, domain=set(DOMAINS.values()), kind={"failed-scenario", "missing-tool", "unclear-requirement", "works"})),
 }
-ID_TOKEN = re.compile(r"(?<![\w#/-])([WCHTA]-\d+\.\d+|[RGQO]-\d+)(?![\w.-]*\.(?:md|py))(?![\w-])")
-GENERATED = "<!-- Generated by tools/build.py. Do not edit. -->"
+PAIRS = (("Linked", "Blocks", r"G-\d+"), ("Linked", "Affects", r"Q-\d+"))   # a requirement's line, the other side's line, the other side's ids
+ID_TOKEN = re.compile(r"(?<![\w#/-])(%s|%s)(?![\w.-]*\.(?:md|py))(?![\w-])" % (REQ, OTHER))
+HEADING = re.compile(r'^### <a id="([^"]+)"></a>(\S+) (.+)$', re.M)
 
 
-def unquote(value):
-    if len(value) >= 2 and value[0] == value[-1] == '"':
-        return value[1:-1].replace('\\"', '"').replace("\\\\", "\\")
-    return value
+def pages(root=ROOT):
+    skip = {".git", "node_modules", "runs", ".cache"}
+    return {str(p.relative_to(root)): p.read_text(encoding="utf-8") for p in sorted(root.rglob("*.md")) if not skip & set(p.relative_to(root).parts)}
 
 
-def parse(path):
-    """Return (fields, body). The header is a block of `key: value` lines between two `---` lines.
-
-    A value is a bare token, a double-quoted string, or a list in square brackets. This is a subset of
-    YAML, so GitHub renders the header as a table.
-    """
-    text = path.read_text(encoding="utf-8")
-    m = re.match(r"---\n(.*?)\n---\n?(.*)", text, re.S)
-    if not m:
-        return None, text
-    fields = {}
-    for line in m.group(1).splitlines():
-        if not line.strip():
-            continue
-        if ":" not in line:
-            fields.setdefault("__bad__", []).append("header line without a colon: %r" % line)
-            continue
-        key, value = line.split(":", 1)
-        key, value = key.strip(), value.strip()
-        if key in fields:
-            fields.setdefault("__bad__", []).append("field '%s' appears twice" % key)
-        if value.startswith("[") and value.endswith("]"):
-            value = [unquote(v.strip()) for v in value[1:-1].split(",") if v.strip()]
-        else:
-            if value and value[0] != '"' and (": " in value or " #" in value or value[0] in "`'[{>|*&!%@"):
-                fields.setdefault("__bad__", []).append(
-                    "field '%s': put the value in double quotes (it contains ': ' or ' #', or starts with a special character)" % key)
-            value = unquote(value)
-        fields[key] = value
-    return fields, m.group(2)
-
-
-def check_entry(kind, path, fields, body):
-    """Return the problems of one entry, ignoring cross-references."""
-    spec = KINDS[kind]
-    if fields is None:
-        return ["no header between two '---' lines"]
-    problems = list(fields.get("__bad__", []))
-    known = set(spec["required"]) | set(spec["optional"]) | set(spec["lists"])
-    for key in fields:
-        if key != "__bad__" and key not in known:
-            problems.append("unknown field '%s' (known: %s)" % (key, ", ".join(sorted(known))))
-    for key in spec["required"]:
-        if not fields.get(key):
-            problems.append("missing field '%s'" % key)
-    for key, value in fields.items():
-        values = value if isinstance(value, list) else [value]
-        if key != "__bad__" and any(isinstance(v, str) and re.search(r"<[^>]*>", v) for v in values):
-            problems.append("field '%s' still holds a template placeholder in angle brackets" % key)
-    for key, item_pattern in spec["lists"].items():
-        value = fields.get(key, [])
-        if not isinstance(value, list):
-            problems.append("field '%s' must be a list in square brackets" % key)
-            continue
-        for item in value:
-            if not re.fullmatch(item_pattern, item):
-                problems.append("field '%s': %r is not allowed here (expected the form %s)" % (key, item, item_pattern))
-    for key, allowed in spec["enums"].items():
-        if fields.get(key) and fields[key] not in allowed:
-            problems.append("field '%s' is %r, expected one of: %s" % (key, fields[key], ", ".join(sorted(allowed))))
-    ident = str(fields.get("id", ""))
-    if not re.fullmatch(spec["pattern"], ident):
-        problems.append("id %r does not match the form %s" % (ident, spec["pattern"]))
-    if path.stem != ident:
-        problems.append("file name %r differs from id %r" % (path.stem, ident))
-    for heading in spec["sections"]:
-        m = re.search(r"^%s[ \t]*\n(.*?)(?=^## |\Z)" % re.escape(heading), body, re.M | re.S)
-        if not m:
-            problems.append("missing section '%s'" % heading)
-        elif not m.group(1).strip():
-            problems.append("section '%s' is empty" % heading)
-        elif re.search(r"^<[^>\n]*>\s*$", m.group(1).strip(), re.M) and "```" not in m.group(1):
-            problems.append("section '%s' still holds a template placeholder in angle brackets" % heading)
-    if kind == "requirement" and re.fullmatch(spec["pattern"], ident):
-        if DOMAINS[ident[0]] != fields.get("domain"):
-            problems.append("id letter %s means domain %s, header says %s" % (ident[0], DOMAINS[ident[0]], fields.get("domain")))
-        if ident.split("-")[1].split(".")[0] != str(fields.get("step")):
-            problems.append("id says step %s, header says step %s" % (ident.split("-")[1].split(".")[0], fields.get("step")))
-        status, url = fields.get("status"), str(fields.get("source_url", ""))
-        if status in ("eip", "derived") and not SOURCE_URL.fullmatch(url):
-            problems.append("status '%s' needs source_url of the form https://github.com/ethereum/EIPs/blob/<commit>/EIPS/eip-N.md#<section>" % status)
-        if status == "eip" and not re.search(r"^## Source text[ \t]*\n\s*\S", body, re.M):
-            problems.append("status 'eip' needs a '## Source text' section that quotes or points at what the EIP states")
-    if kind == "observation" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(fields.get("date", ""))):
-        problems.append("date must be YYYY-MM-DD")
-    return problems
+def entries_of(name, text):
+    """Split one of the five files into entries: id -> dict(title, facts, lines, body, domain, file)."""
+    spec, out, problems = KINDS[name], {}, []
+    marks = list(HEADING.finditer(text))
+    for n, m in enumerate(marks):
+        anchor, ident, title = m.groups()
+        body = text[m.end():marks[n + 1].start() if n + 1 < len(marks) else len(text)]
+        body = re.split(r"^## ", body, flags=re.M)[0]
+        where = "%s: %s" % (name, ident)
+        if anchor != ident:
+            problems.append("%s: the anchor is %r" % (where, anchor))
+        if not re.fullmatch(spec["pattern"], ident):
+            problems.append("%s: the id does not match the form %s" % (where, spec["pattern"]))
+        if ident in out:
+            problems.append("%s: the id is used twice" % where)
+        f = re.search(r"^(`[^`\n]+`(?: · `[^`\n]+`)*)$", body, re.M)
+        facts = dict(t.strip("`").split(": ", 1) for t in f.group(1).split(" · ") if ": " in t) if f else {}
+        for key, allowed in spec["facts"].items():
+            if key not in facts:
+                problems.append("%s: the facts line has no '%s'" % (where, key))
+            elif allowed and facts[key] not in allowed:
+                problems.append("%s: %s is %r, expected one of: %s" % (where, key, facts[key], ", ".join(sorted(allowed))))
+        for key in set(facts) - set(spec["facts"]):
+            problems.append("%s: unknown fact '%s'" % (where, key))
+        lines = dict(re.findall(r"^- \*\*([^*:]+):\*\* (.*)$", body, re.M))
+        for key in spec["lines"]:
+            if not lines.get(key, "").strip():
+                problems.append("%s: no '- **%s:**' line" % (where, key))
+        for section in spec["sections"]:
+            s = re.search(r"^\*\*%s\*\*[ \t]*\n(.*?)(?=^\*\*[^*\n]+\*\*[ \t]*$|\Z)" % re.escape(section), body, re.M | re.S)
+            if not s or not s.group(1).strip():
+                problems.append("%s: section '**%s**' is missing or empty" % (where, section))
+        if re.search(r"^<[^>\n]*>\s*$", re.sub(r"```.*?```", "", body, flags=re.S), re.M):
+            problems.append("%s: a template placeholder in angle brackets is left" % where)
+        domain = re.findall(r'^## <a id="([^"]+)"></a>', text[:m.start()], re.M)
+        out[ident] = dict(title=title.strip(), facts=facts, lines=lines, body=body, domain=domain[-1] if domain else None, file=name)
+        if name == "requirements.md" and re.fullmatch(REQ, ident):
+            if DOMAINS[ident[0]] != out[ident]["domain"]:
+                problems.append("%s: the letter %s means %s, but the entry is under %s" % (where, ident[0], DOMAINS[ident[0]], out[ident]["domain"]))
+            if ident.split("-")[1].split(".")[0] != facts.get("step"):
+                problems.append("%s: the id says step %s, the facts line says %s" % (where, ident.split("-")[1].split(".")[0], facts.get("step")))
+            url = re.search(r"\((https?://[^)]+)\)", lines.get("Source", ""))
+            if facts.get("status") in ("eip", "derived") and not (url and SOURCE_URL.fullmatch(url.group(1))):
+                problems.append("%s: status '%s' needs a Source link of the form https://github.com/ethereum/EIPs/blob/<commit>/EIPS/eip-N.md#<section>" % (where, facts.get("status")))
+            if facts.get("status") == "eip" and not re.search(r"^\*\*Source text\*\*[ \t]*\n\s*\S", body, re.M):
+                problems.append("%s: status 'eip' needs a '**Source text**' section" % where)
+        if name == "observations.md" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", facts.get("date", "")):
+            problems.append("%s: date must be YYYY-MM-DD" % where)
+    # the table at the top of the file, or of the domain, lists every entry with its title
+    rows = dict(re.findall(r"^\| \[([^\]]+)\]\(#[^)]+\) \| ([^|]+?) \|", text, re.M))
+    for ident, e in out.items():
+        if rows.get(ident) != e["title"]:
+            problems.append("%s: %s is missing from the table, or its title differs there" % (name, ident))
+    for ident in set(rows) - set(out):
+        problems.append("%s: the table lists %s, which has no entry" % (name, ident))
+    return out, problems
 
 
-def load():
+def slug(heading):
+    return re.sub(r"[^\w\- ]", "", re.sub(r"<[^>]+>|`", "", heading).strip().lower()).replace(" ", "-")
+
+
+def check(texts):
     entries, problems = {}, []
-    for kind, spec in KINDS.items():
-        for path in sorted((ROOT / spec["folder"]).glob("*.md")):
-            fields, body = parse(path)
-            for p in check_entry(kind, path, fields, body):
-                problems.append("%s: %s" % (path.relative_to(ROOT), p))
-            if fields and fields.get("id"):
-                if fields["id"] in entries:
-                    problems.append("%s: id %s is used twice" % (path.relative_to(ROOT), fields["id"]))
-                entries[fields["id"]] = dict(fields, _kind=kind, _body=body, _path=path)
+    for name in KINDS:
+        if name not in texts:
+            problems.append("%s is missing" % name)
+            continue
+        found, more = entries_of(name, texts[name])
+        problems += more
+        entries.update(found)
+    listed = lambda e, line: re.findall(r"\[([^\]]+)\]", e["lines"].get(line, ""))
+    # a link between a requirement and a gap or a question is written on both sides
+    for near, far, pattern in PAIRS:
+        for ident, e in entries.items():
+            if e["file"] == "requirements.md":
+                for other in (o for o in listed(e, near) if re.fullmatch(pattern, o)):
+                    if other in entries and ident not in listed(entries[other], far):
+                        problems.append("%s lists %s, but %s does not list %s in '%s'" % (ident, other, other, ident, far))
+            elif re.fullmatch(pattern, ident):
+                for other in listed(e, far):
+                    if other in entries and ident not in listed(entries[other], near):
+                        problems.append("%s lists %s in '%s', but %s does not list %s" % (ident, other, far, other, ident))
+    # every id named anywhere exists; every relative link lands on a file and an anchor that exist
+    anchors = {name: set(re.findall(r'<a id="([^"]+)"', t)) | {slug(h) for h in re.findall(r"^#+ (.+)$", t, re.M)} for name, t in texts.items()}
+    for name, text in texts.items():
+        for token in sorted(set(ID_TOKEN.findall(text))):
+            if token not in entries:
+                problems.append("%s: refers to %s, which does not exist" % (name, token))
+        for target in sorted(set(re.findall(r"\]\(([^)\s]+)\)", text))):
+            if re.match(r"[a-z]+:", target):
+                continue
+            f, _, anchor = target.partition("#")
+            dest = os.path.normpath(os.path.join(os.path.dirname(name), f)) if f else name
+            if not (dest in texts or (ROOT / dest).exists()):
+                problems.append("%s: link to %s, which does not exist" % (name, target))
+            elif anchor and dest in texts and anchor not in anchors[dest]:
+                problems.append("%s: link to %s: no such anchor in %s" % (name, target, dest))
+    # every requirement is listed under its step in the path's README; every step a risk names exists there
+    for name, text in texts.items():
+        if re.fullmatch(r"paths/[^/]+/README\.md", name):
+            steps = {n: body for n, body in re.findall(r"^## Step (\d+)\.(.*?)(?=^## |\Z)", text, re.M | re.S)}
+            for ident, e in entries.items():
+                if e["file"] == "requirements.md" and "#%s)" % ident not in steps.get(e["facts"].get("step"), ""):
+                    problems.append("%s: step %s does not list %s" % (name, e["facts"].get("step"), ident))
+                if e["file"] == "risks.md":
+                    for step in filter(None, re.split(r",\s*", e["facts"].get("steps", ""))):
+                        if step not in steps:
+                            problems.append("%s names step %s, which %s does not have" % (ident, step, name))
     return entries, problems
 
 
-def path_steps(name):
-    """Step numbers of a path, and those that have a marker pair, read from its README."""
-    readme = ROOT / "paths" / name / "README.md"
-    if not readme.exists():
-        return None, None
-    text = readme.read_text(encoding="utf-8")
-    steps = set(re.findall(r"^## Step (\d+)\.", text, re.M))
-    marked = set(re.findall(r"<!-- requirements:step-(\d+) -->\n.*?<!-- /requirements -->", text, re.S))
-    return steps, marked
-
-
-def cross_check(entries):
-    problems = []
-    hand_written = [p for p in ROOT.rglob("*.md")
-                    if not any(part in ("docs", "templates", ".git", "node_modules") for part in p.relative_to(ROOT).parts)]
-    for path in hand_written:
-        for token in sorted(set(ID_TOKEN.findall(path.read_text(encoding="utf-8")))):
-            if token not in entries:
-                problems.append("%s: refers to %s, which does not exist" % (path.relative_to(ROOT), token))
-    paths = {p.name for p in (ROOT / "paths").iterdir() if p.is_dir()}
-    for name in sorted(paths):
-        steps, marked = path_steps(name)
-        if steps is None:
-            problems.append("paths/%s: no README.md" % name)
-            continue
-        for step in sorted(steps - marked, key=int):
-            problems.append("paths/%s/README.md: step %s has no '<!-- requirements:step-%s -->' and '<!-- /requirements -->' marker pair" % (name, step, step))
-    for e in entries.values():
-        if e.get("path") and e["path"] not in paths:
-            problems.append("%s: path %r has no folder in paths/" % (e["id"], e["path"]))
-            continue
-        steps = path_steps(e["path"])[0] if e.get("path") else set()
-        if e["_kind"] == "requirement" and str(e.get("step")) not in (steps or set()):
-            problems.append("%s: step %s has no '## Step %s.' heading in paths/%s/README.md" % (e["id"], e["step"], e["step"], e["path"]))
-        if e["_kind"] == "risk":
-            for step in e.get("steps", []):
-                if step not in (steps or set()):
-                    problems.append("%s: lists step %s, which paths/%s/README.md does not have" % (e["id"], step, e["path"]))
-    # A link between a requirement and a gap or a question is written on both sides.
-    for near, far in (("gaps", "blocks"), ("questions", "affects")):
-        for e in entries.values():
-            if e["_kind"] == "requirement":
-                for other in e.get(near, []):
-                    if other in entries and e["id"] not in entries[other].get(far, []):
-                        problems.append("%s lists %s, but %s does not list %s in '%s'" % (e["id"], other, other, e["id"], far))
-            elif far in KINDS[e["_kind"]]["lists"]:
-                for other in e.get(far, []):
-                    if other in entries and e["id"] not in entries[other].get(near, []):
-                        problems.append("%s lists %s in '%s', but %s does not list %s in '%s'" % (e["id"], other, far, other, e["id"], near))
-    return problems
-
-
-def sort_key(ident):
-    return [int(n) if n.isdigit() else n for n in re.split(r"[-.]", ident)]
-
-
-def link(entries, ident, base):
-    e = entries[ident]
-    rel = Path(*[".."] * len(base.relative_to(ROOT).parts[:-1])) / e["_path"].relative_to(ROOT)
-    return "[%s](%s)" % (ident, rel.as_posix())
-
-
-def section(e, heading):
-    m = re.search(r"^## %s[ \t]*\n(.*?)(?=^## |\Z)" % re.escape(heading), e["_body"], re.M | re.S)
-    return m.group(1).strip() if m else ""
-
-
-def rebased(text):
-    """An entry's text, for a page two folders deep: its relative links start one folder higher."""
-    return re.sub(r"\]\(\.\./", "](../../", text)
-
-
-def requirement_line(entries, e, base):
-    extra = "" if e["variant"] == "both" else ", variant %s" % e["variant"]
-    return "- %s %s *(%s%s)*" % (link(entries, e["id"], base), e["title"], STATUS_TITLES[e["status"]], extra)
-
-
-def step_lists(entries, name, base):
-    """Per step, the requirement list grouped by domain, as markdown."""
-    out = {}
-    reqs = [e for e in entries.values() if e["_kind"] == "requirement" and e.get("path") == name]
-    for step in sorted({int(e["step"]) for e in reqs}):
-        lines = []
-        for domain in DOMAINS.values():
-            group = sorted((e for e in reqs if int(e["step"]) == step and e["domain"] == domain), key=lambda e: sort_key(e["id"]))
-            if group:
-                lines += ["**%s**" % DOMAIN_TITLES[domain], ""]
-                lines += [requirement_line(entries, e, base) for e in group]
-                lines.append("")
-        risks = sorted((e for e in entries.values() if e["_kind"] == "risk" and e.get("path") == name and str(step) in e.get("steps", [])), key=lambda e: sort_key(e["id"]))
-        if risks:
-            lines += ["**Can go wrong**", ""]
-            lines += ["- %s %s" % (link(entries, e["id"], base), e["title"]) for e in risks]
-            lines.append("")
-        out[step] = "\n".join(lines).rstrip()
-    return out
-
-
-def generated_files(entries):
-    files = {}
-    # 1. The requirement lists inside each path's README, between markers.
-    for folder in sorted(p for p in (ROOT / "paths").iterdir() if p.is_dir()):
-        readme = folder / "README.md"
-        if not readme.exists():
-            continue
-        text = readme.read_text(encoding="utf-8")
-        for step, block in step_lists(entries, folder.name, readme).items():
-            text = re.sub(r"(<!-- requirements:step-%d -->\n).*?(<!-- /requirements -->)" % step,
-                          lambda m: m.group(1) + block + "\n" + m.group(2), text, flags=re.S)
-        files[readme] = text
-    # 2. One page per domain: a checklist to fill, then every requirement in full.
-    for domain in DOMAINS.values():
-        page = ROOT / "docs" / "by-domain" / ("%s.md" % domain)
-        reqs = sorted((e for e in entries.values() if e["_kind"] == "requirement" and e["domain"] == domain), key=lambda e: sort_key(e["id"]))
-        lines = [GENERATED, "", "# %s: requirements" % DOMAIN_TITLES[domain], ""]
-        if not reqs:
-            lines.append("No requirement yet.")
-        else:
-            lines += ["## Checklist", "",
-                      "Copy this table and fill the last column: met, not met, not applicable, or could not check.", "",
-                      "| Id | Requirement | Status | Can be checked | Result |", "|---|---|---|---|---|"]
-            for e in reqs:
-                lines.append("| [%s](#%s) | %s | %s | %s | |" % (e["id"], anchor("%s %s" % (e["id"], e["title"])), e["title"], STATUS_TITLES[e["status"]], CHECKABLE[e["checkable"]]))
-            lines.append("")
-        for e in reqs:
-            lines += ["## %s %s" % (e["id"], e["title"]), "",
-                      "Path `%s`, step %s%s. Status: %s. Can be checked: %s. File: %s." % (
-                          e["path"], e["step"], "" if e["variant"] == "both" else ", variant %s" % e["variant"],
-                          STATUS_TITLES[e["status"]], CHECKABLE[e["checkable"]], link(entries, e["id"], page)), ""]
-            if e.get("source_url"):
-                lines += ["Source: [%s](%s)" % (e["source"], e["source_url"]), ""]
-            elif e.get("source") and e["source"] != "none":
-                lines += ["Basis: %s" % e["source"], ""]
-            lines += [rebased(section(e, "Requirement")), ""]
-            for heading in ("Source text", "Detail", "How to check"):
-                if section(e, heading):
-                    lines += ["**%s**" % heading, "", rebased(section(e, heading)), ""]
-            linked = [i for key in ("risks", "gaps", "questions") for i in e.get(key, [])]
-            if linked:
-                lines += ["Linked: " + ", ".join(link(entries, i, page) for i in linked), ""]
-        files[page] = "\n".join(lines).rstrip() + "\n"
-    # 3. The index of everything.
-    page = ROOT / "docs" / "index.md"
-    lines = [GENERATED, "", "# Index", "", "## Requirements", "",
-             "| Id | Title | Domain | Status | Can be checked |", "|---|---|---|---|---|"]
-    for e in sorted((e for e in entries.values() if e["_kind"] == "requirement"), key=lambda e: sort_key(e["id"])):
-        lines.append("| %s | %s | %s | %s | %s |" % (link(entries, e["id"], page), e["title"], e["domain"], STATUS_TITLES[e["status"]], e["checkable"]))
-    lines.append("")
-    for kind, title, column in (("risk", "Risks", "loss"), ("gap", "Gaps", "status"), ("question", "Open questions", "status"), ("observation", "Observations", "kind")):
-        lines += ["## %s" % title, "", "| Id | Title | %s |" % column.capitalize(), "|---|---|---|"]
-        for e in sorted((e for e in entries.values() if e["_kind"] == kind), key=lambda e: sort_key(e["id"])):
-            lines.append("| %s | %s | %s |" % (link(entries, e["id"], page), e["title"], e[column]))
-        lines.append("")
-    files[page] = "\n".join(lines).rstrip() + "\n"
-    return files
-
-
-def anchor(heading):
-    return re.sub(r"\s+", "-", re.sub(r"[^a-z0-9 \-]", "", heading.lower()).strip())
-
-
 def selftest():
-    wrong = 0
-    for folder, expect_ok in ((ROOT / "templates" / "examples", True), (ROOT / "templates" / "broken", False)):
-        for path in sorted(folder.glob("*.md")):
-            fields, body = parse(path)
-            ident = str((fields or {}).get("id", ""))
-            kind = next((k for k, v in KINDS.items() if re.fullmatch(v["pattern"], ident)), path.stem.split("-")[0])
-            if kind not in KINDS:
-                kind = "requirement"
-            problems = check_entry(kind, path.with_name((ident or path.stem) + ".md"), fields, body)
-            good = bool(problems) != expect_ok
-            wrong += not good
-            verdict = ("accepted, as expected" if expect_ok else "rejected, as expected") if good else \
-                      ("REJECTED but should pass: " + "; ".join(problems) if expect_ok else "ACCEPTED but should be rejected")
-            print("%s: %s" % (path.relative_to(ROOT), verdict))
-    print("\nselftest: %s" % ("all as expected" if not wrong else "%d file(s) behaved wrongly" % wrong))
-    return 1 if wrong else 0
+    texts = pages()
+    if check(texts)[1]:
+        return ["the repository itself does not pass: run --check first"]
+
+    def broken(name, old, new, expect):
+        t = dict(texts)
+        if old not in t[name]:
+            return "selftest case out of date: %r is not in %s" % (old, name)
+        t[name] = t[name].replace(old, new, 1)
+        got = check(t)[1]
+        return None if any(expect in p for p in got) else "not rejected: %s (%r -> %r)" % (expect, old, new)
+
+    first = HEADING.search(texts["requirements.md"]).group(2)
+    cases = [
+        ("requirements.md", "`status: derived`", "`status: likely`", "status is 'likely'"),
+        ("requirements.md", "`checkable: review`", "`checkable: soon`", "checkable is 'soon'"),
+        ("requirements.md", "**How to check**", "**How to test**", "section '**How to check**' is missing"),
+        ("requirements.md", '<a id="%s"></a>%s ' % (first, first), '<a id="A-99.1"></a>A-99.1 ', "the letter A means apps"),
+        ("requirements.md", "/blob/2a8d5a46/", "/blob/master/", "needs a Source link"),
+        ("requirements.md", "[G-1](gaps.md#G-1)", "[G-2](gaps.md#G-2)", "does not list"),
+        ("gaps.md", "`status: missing`", "`status: wanted`", "status is 'wanted'"),
+        ("gaps.md", "**Pseudo-logic**", "**Logic**", "section '**Pseudo-logic**' is missing"),
+        ("risks.md", "`loss: funds-locked`", "`loss: bad`", "loss is 'bad'"),
+        ("observations.md", "`date: 2026-", "`date: 26-", "date must be YYYY-MM-DD"),
+        ("README.md", "(PM.md)", "(PMM.md)", "which does not exist"),
+        ("PM.md", "gaps.md#G-10", "gaps.md#G-999", "no such anchor"),
+        ("gaps.md", '### <a id="G-2"></a>G-2 ', '### <a id="G-1"></a>G-1 ', "used twice"),
+    ]
+    return [r for r in (broken(*c) for c in cases) if r]
 
 
-def main(argv):
-    unknown = [a for a in argv if a not in ("--check", "--selftest")]
-    if unknown or len(argv) > 1:
-        print(__doc__.strip())
-        return 0 if argv in (["--help"], ["-h"]) else 2
-    if "--selftest" in argv:
-        return selftest()
-    entries, problems = load()
-    problems += cross_check(entries)
+def main():
+    if "--selftest" in sys.argv:
+        problems = selftest()
+        for p in problems:
+            print(p)
+        print("selftest: %s" % ("failed" if problems else "the rules reject every broken case"))
+        return 1 if problems else 0
+    entries, problems = check(pages())
     for p in problems:
         print(p)
-    if problems:
-        print("\n%d problem(s). Nothing was generated." % len(problems))
-        return 1
-    stale = []
-    for path, text in generated_files(entries).items():
-        current = path.read_text(encoding="utf-8") if path.exists() else None
-        if current != text:
-            stale.append(path)
-            if "--check" not in argv:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text, encoding="utf-8")
-    counts = {k: sum(1 for e in entries.values() if e["_kind"] == k) for k in KINDS}
-    print("checked: " + ", ".join("%d %ss" % (n, k) for k, n in counts.items()))
-    if "--check" in argv and stale:
-        for path in stale:
-            print("stale: %s (run python3 tools/build.py)" % path.relative_to(ROOT))
-        return 1
-    if stale:
-        print("rewrote: " + ", ".join(str(p.relative_to(ROOT)) for p in stale))
-    return 0
+    count = lambda name: sum(e["file"] == name for e in entries.values())
+    print("checked: %d requirements, %d risks, %d gaps, %d questions, %d observations, and every link"
+          % tuple(count(n) for n in KINDS))
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

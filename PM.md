@@ -17,28 +17,30 @@ Project notes: current state, what is left, what we are waiting on. Updated 2026
 
 From running, not from reading. The scripts write their results to `runs/` and `localnet/.cache/`, both kept local.
 
-1. A wallet that names a delegate without checking it holds code bricks the account ([O-8](observations/O-8.md)).
-2. An account can read as migrated on chain and still obey the old key ([O-7](observations/O-7.md)).
-3. A connected app can trigger the migration through an ordinary call unless the wallet filters it ([W-3.3](requirements/W-3.3.md)).
-4. A proof frame is charged its full limit and needs exact values: 3,100 and 21,300 ([T-6.5](requirements/T-6.5.md)).
-5. A frame can read status 1 and have had no effect ([T-6.4](requirements/T-6.4.md)).
-6. Clients return frame receipts in different shapes ([O-9](observations/O-9.md)).
-7. Clients disagree on which invalid transactions enter the pool ([O-10](observations/O-10.md)).
+1. A wallet that names a delegate without checking it holds code bricks the account ([O-8](observations.md#O-8)).
+2. An account can read as migrated on chain and still obey the old key ([O-7](observations.md#O-7)).
+3. A connected app can trigger the migration through an ordinary call unless the wallet filters it ([W-3.3](requirements.md#W-3.3)).
+4. A proof frame is charged its full limit and needs exact values: 3,100 and 21,300 ([T-6.5](requirements.md#T-6.5)).
+5. A frame can read status 1 and have had no effect ([T-6.4](requirements.md#T-6.4)).
+6. Clients return frame receipts in different shapes ([O-9](observations.md#O-9)).
+7. Clients disagree on which invalid transactions enter the pool ([O-10](observations.md#O-10)).
 8. Cost: a post-quantum transfer is 385,056 gas against 21,000; the migration is 532,054; funding a new address is 204,600.
-9. A contract that forwards a fixed 3,000 gas to `ecrecover` rejects every signer from fork day; a migrated signer is rejected unless it vouches in its own transaction ([O-11](observations/O-11.md)).
-10. A migration needs no frame transaction: one EIP-7702 transaction retires the key for 67,665 gas. With a delegate that takes its key from a frame claim, the account ends retired with no key ([R-14](risks/R-14.md)).
+9. A contract that forwards a fixed 3,000 gas to `ecrecover` rejects every signer from fork day; a migrated signer is rejected unless it vouches in its own transaction ([O-11](observations.md#O-11)).
+10. A migration needs no frame transaction: one EIP-7702 transaction retires the key for 67,665 gas. With a delegate that takes its key from a frame claim, the account ends retired with no key ([R-14](risks.md#R-14)).
 11. `SETSELFDELEGATE` halts in an account that is not delegated; two changes of delegate in one transaction end on the second, and storage is kept.
-12. A migration with no frame transaction and a proved key works: one EIP-7702 transaction, the leanSPHINCS signature verified in contract code, 377,952 gas against 532,054 for the frame variant ([C-9.1](requirements/C-9.1.md)). The Solidity verifier costs 17,966,699 gas to deploy, once.
-13. `isValidSignature` with the new key works through the same verifier; a direct call is estimated at 390,174 gas ([C-5.6](requirements/C-5.6.md)).
-14. Real mainnet code on the Hegotá chain ([stakes](paths/eoa-to-8141-via-7851/stakes.md)): a balance survives migration and moves with the new key (USDC); `permit` survives where the contract asks through ERC-1271 (USDC, Permit2) and is lost where it does not (UNI); a Safe owner must call the Safe itself; a wallet with fixed signers locks once all of them have migrated, or at the second migration of three when every approval is a signature (Ownbit). stETH `permit` is lost: it passes 65 bytes to ERC-1271. Unwrapping WETH pays with 2,300 gas, so it works only if the wallet's code does almost nothing when paid. A game that pays only callers without code (FoMo3D Long) locks a migrated player's winnings, with or without EIP-8151. All of it ran on hegota-devnet-0.
+12. A migration with no frame transaction and a proved key works: one EIP-7702 transaction, the leanSPHINCS signature verified in contract code, 377,952 gas against 532,054 for the frame variant ([C-9.1](requirements.md#C-9.1)). The Solidity verifier costs 17,966,699 gas to deploy, once.
+13. `isValidSignature` with the new key works through the same verifier; a direct call is estimated at 390,174 gas ([C-5.6](requirements.md#C-5.6)).
+14. Real mainnet code on the Hegotá chain ([stakes](paths/eoa-to-8141-via-7851/results.md#stakes)): a balance survives migration and moves with the new key (USDC); `permit` survives where the contract asks through ERC-1271 (USDC, Permit2) and is lost where it does not (UNI); a Safe owner must call the Safe itself; a wallet with fixed signers locks once all of them have migrated, or at the second migration of three when every approval is a signature (Ownbit). stETH `permit` is lost: it passes 65 bytes to ERC-1271. Unwrapping WETH pays with 2,300 gas, so it works only if the wallet's code does almost nothing when paid. A game that pays only callers without code (FoMo3D Long) locks a migrated player's winnings, with or without EIP-8151. All of it ran on hegota-devnet-0.
 
 ## To do
 
 - [ ] Run the stakes not covered yet: an exit that needs the holder's signature (escrow, airdrop claim), a real fixed-gas contract, tight sender gas limits, a signed order, a contract that caps the gas of its call to `isValidSignature`.
+- [ ] Take the five lookup gaps ([G-10](gaps.md#G-10) to [G-14](gaps.md#G-14), listed in [exposure](paths/eoa-to-8141-via-7851/wallet-guide.md#lookups)) to the people who could build them: pq-chain-analysis, indexers, wallet back ends.
+- [ ] Map and run the contracts that recognise a delegated account by the prefix `0xef0100`: what a migrated account (`0xef0101`) gets there.
 - [ ] Get feedback from wallet teams. 
 - [ ] Decide whether to cut the requirements that only restate an EIP and link to the EIP instead.
 - [ ] Name a maintainer and a contact for results shared privately.
-- [ ] Message signing after migration: what a wallet returns to an app, and how the signed hash is kept apart from a transaction's signature hash ([Q-5](open-questions/Q-5.md)).
+- [ ] Message signing after migration: what a wallet returns to an app, and how the signed hash is kept apart from a transaction's signature hash ([Q-5](open-questions.md#Q-5)).
 - [ ] Run against a second client locally, to name which client does what on receipts and pool admission.
 - [ ] Probe the public mempool rules one by one.
 - [ ] Write the missing parts of the path: an old key on a hardware signer, replacing the post-quantum key, ERC-4337, what the wallet returns to apps.
@@ -49,12 +51,12 @@ From running, not from reading. The scripts write their results to `runs/` and `
 
 | What | Who | Tracked |
 |---|---|---|
-| EIP-7851's place in the fork and its opcode number | Core developers, 2026-12-17 | [Q-1](open-questions/Q-1.md) |
-| Final signature hash and transaction hash | EIP-8141 authors (devnet-1) | [Q-2](open-questions/Q-2.md) |
-| Frame transactions in viem, ox, alloy | Their maintainers | [G-3](gaps/G-3.md) |
-| RPC definitions for frame transactions | execution-apis | [G-8](gaps/G-8.md) |
-| leanSPHINCS audit | lean-sphincs maintainers | [Q-8](open-questions/Q-8.md) |
-| Positions reader, mempool checker, contract library, compiler support, sponsorship | No owner known | [G-1](gaps/G-1.md), [G-4](gaps/G-4.md), [G-5](gaps/G-5.md), [G-9](gaps/G-9.md), [G-6](gaps/G-6.md) |
+| EIP-7851's place in the fork and its opcode number | Core developers, 2026-12-17 | [Q-1](open-questions.md#Q-1) |
+| Final signature hash and transaction hash | EIP-8141 authors (devnet-1) | [Q-2](open-questions.md#Q-2) |
+| Frame transactions in viem, ox, alloy | Their maintainers | [G-3](gaps.md#G-3) |
+| RPC definitions for frame transactions | execution-apis | [G-8](gaps.md#G-8) |
+| leanSPHINCS audit | lean-sphincs maintainers | [Q-8](open-questions.md#Q-8) |
+| Positions reader, mempool checker, contract library, compiler support, sponsorship | No owner known | [G-1](gaps.md#G-1), [G-4](gaps.md#G-4), [G-5](gaps.md#G-5), [G-9](gaps.md#G-9), [G-6](gaps.md#G-6) |
 
 ## Sources this draft was written against
 

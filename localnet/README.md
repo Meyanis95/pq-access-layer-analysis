@@ -1,6 +1,6 @@
 # Running the test flow on a chain
 
-These scripts execute the [test flow](../paths/eoa-to-8141-via-7851/test-flow.md) of the path against hegota-devnet-0 or a node you run yourself. They are test code: keys are derived from fixed strings, and the delegate is the smallest contract that makes the flow run. Do not use any of it for real funds.
+These scripts execute the [test flow](../paths/eoa-to-8141-via-7851/results.md#flow) of the path against hegota-devnet-0 or a node you run yourself. They are test code: keys are derived from fixed strings, and the delegate is the smallest contract that makes the flow run. Do not use any of it for real funds.
 
 ## 1. Pick a network
 
@@ -21,7 +21,7 @@ cd go-ethereum && go build -o geth-hegota ./cmd/geth
 ./geth-hegota --dev --dev.gaslimit 100000000 --datadir ./data --http --http.api eth,net,web3,debug,txpool
 ```
 
-Other public testnets with frame transactions run an earlier format (see [R-12](../risks/R-12.md)); do not test against them.
+Other public testnets with frame transactions run an earlier format (see [R-12](../risks.md#R-12)); do not test against them.
 
 ## 2. Get the reference signer
 
@@ -68,7 +68,7 @@ The first run generates a leanSPHINCS key (about two minutes in pure Python) and
 Written in assembly in `lib.py` (`DELEGATE_SRC`), 146 bytes. It shows the new instructions in use:
 
 - **Validation** (called by the entry point in a `VERIFY` frame): reads the stored key; approves if `HASCLAIM(LEANSPHINCS_VERIFIER, key, TXPARAM(0x08))` holds.
-- **Bootstrap:** while no key is stored, it approves on the account's own secp256k1 claim. This is one answer to [Q-13](../open-questions/Q-13.md), and [O-7](../observations/O-7.md) shows its cost.
+- **Bootstrap:** while no key is stored, it approves on the account's own secp256k1 claim. This is one answer to [Q-13](../open-questions.md#Q-13), and [O-7](../observations.md#O-7) shows its cost.
 - **`setKey(bytes32)`:** only from the account itself, only once, only with a leanSPHINCS claim for that key.
 - **`retireEcdsa(address)`:** only from the account itself; executes `SETSELFDELEGATE`.
 

@@ -1,5 +1,5 @@
 """Run the test flow of paths/eoa-to-8141-via-7851 on a local chain (see README.md in this folder).
-Prints PASS or FAIL per check and saves .cache/results.json. The ids are those of paths/eoa-to-8141-via-7851/test-flow.md."""
+Prints PASS or FAIL per check and saves .cache/results.json. The ids are those of paths/eoa-to-8141-via-7851/results.md."""
 import json, sys, os, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
