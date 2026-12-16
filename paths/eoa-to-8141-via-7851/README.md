@@ -99,7 +99,7 @@ Known holes in this draft. Each needs requirements of its own.
 - **ERC-4337.** Accounts and bundlers are not addressed.
 - **The app-facing side.** What `eth_sendTransaction`, `wallet_sendCalls` and WalletConnect return for a migrated account, beyond W-3.3 and W-8.1.
 - **Cost.** Measured on a local chain on 2026-12-14: a 1 wei transfer costs 21,000 gas as a legacy transaction, 27,149 as a frame transaction with a secp256k1 proof, and 385,056 with a leanSPHINCS proof. The migration transaction of variant B cost 532,054. The leanSPHINCS figures are set by the 64 gas per byte data floor. No requirement says what a wallet tells the user about it.
-- **Contracts that pay out only to an account without code** (pq-chain-analysis pattern PQ-26).
+- **Contracts that pay out only to an account without code** (pq-chain-analysis pattern PQ-26). Run in [stakes](stakes.md), row 11; no requirement covers it yet.
 - **Other paths:** moving to a new account, going through ERC-4337 first, and doing nothing.
 
 ---

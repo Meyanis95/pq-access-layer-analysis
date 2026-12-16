@@ -59,7 +59,7 @@ The first run generates a leanSPHINCS key (about two minutes in pure Python) and
 | `contract_verified_flow.py` | Migration with no frame transaction and a key proved in contract code, then `isValidSignature`. Needs Foundry to compile the lean-sphincs verifier, and a block gas limit above 18 million (`--dev.gaslimit` on a local chain) |
 | `user_assets_flow.py` | A user with 100 USDC in the real USDC contract migrates and moves it |
 | `mainnet_contracts_flow.py` | `permit` on real UNI, USDC, Permit2 and stETH, with a plain and a migrated signer |
-| `stakes_flow.py` | A Safe 1.4.1, two fixed-signer wallets, WETH and a pending permit, before and after their signers migrate |
+| `stakes_flow.py` | A Safe 1.4.1, two fixed-signer wallets, WETH, a contract that pays only callers without code, and a pending permit, before and after their signers migrate |
 | `mainnet.py`, `verified.py` | Shared: copy a mainnet contract to the test chain (`MAINNET_RPC`); the Solidity verifier and the delegate that calls it |
 | `other_chains_flow.py` | Outside the main path: `SETSELFDELEGATE` from an account that is not delegated, migration with no frame transaction, two changes of delegate in one transaction |
 

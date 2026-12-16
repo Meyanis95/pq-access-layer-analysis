@@ -18,18 +18,19 @@ Each run uses the real contract: its code and the storage the call reads are cop
 | 8 | A contract that gives `ecrecover` a fixed amount of gas | Our own verifier only (E2) | **Breaks for everyone on fork day**, migrated or not | E2 |
 | 9 | A call sent with a gas limit that was just enough | Not run | Expected: fails until the sender raises the limit | |
 | 10 | A contract that pays the account with `transfer` or `send` (2,300 gas) | WETH `withdraw` | **Depends on the wallet's code.** It now runs on every payment: if it only returns, unwrapping works; if it writes storage, unwrapping fails and the WETH can only leave as a token | H1 to H3 |
+| 11 | A contract that pays out only to a caller without code | FoMo3D Long `withdraw`, our account in the place of a real player with 13.49 ETH of winnings | **Locked.** The plain account is paid; the migrated one is refused for having code. No signature is involved, so this holds with or without EIP-8151 | F1 to F3 |
 
 ## What this says to a wallet
 
 - Rows 1, 2 and 5 are most of what a user holds, and they survive. A wallet can say so.
 - Rows 3 and 4 cost a feature or a pending action, not funds. The wallet lists them before the confirmation ([INV-11](invariants.md)).
-- Rows 6, 6b and 7 are where funds lock. Row 6b locks earliest: one signer who migrates a personal account can be the one that does it. The wallet has to find them before the user confirms, and no tool lists them today ([G-1](../../gaps/G-1.md), [R-4](../../risks/R-4.md), [R-5](../../risks/R-5.md)).
+- Rows 6, 6b, 7 and 11 are where funds lock. Row 6b locks earliest: one signer who migrates a personal account can be the one that does it. The wallet has to find them before the user confirms, and no tool lists them today ([G-1](../../gaps/G-1.md), [R-4](../../risks/R-4.md), [R-5](../../risks/R-5.md)).
 - Row 10 is a rule for the wallet's code: what runs on a plain payment must fit in 2,300 gas.
 - Row 5 depends on the version: Safe 1.4.1 asks an owner with code through the older `isValidSignature(bytes,bytes)`, which our test delegate does not answer. A wallet's code needs both forms to sign for a Safe without sending the transaction itself.
 
 ## Limits
 
-- Only the storage a call reads is copied, at a new address. It is the real code, not a fork of mainnet.
+- Only the storage a call reads is copied, at a new address. It is the real code, not a fork of mainnet. For row 11 the slots of a real player are rewritten to our address.
 - The account's code is our test delegate, not a wallet's.
 - Rows 7 and 9 need state we could not build with our own keys (a listed claim, a counterparty, a real sender's limits). The largest fixed-gas contract known pays only on an oracle's proof, so row 8 has no real contract behind it yet.
 - Categories and examples are taken from [ethereum/pq-chain-analysis](https://github.com/ethereum/pq-chain-analysis), study `eip-8151-impact`.
@@ -40,4 +41,4 @@ Each run uses the real contract: its code and the storage the call reads are cop
 |---|---|
 | U1 to U7 | `localnet/user_assets_flow.py` |
 | R1 to R4 | `localnet/mainnet_contracts_flow.py` |
-| G, W, O, H, P | `localnet/stakes_flow.py` |
+| G, W, O, H, F, P | `localnet/stakes_flow.py` |

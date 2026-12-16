@@ -4,12 +4,13 @@
     W   a BitGo-style 2-of-3 wallet with fixed signers (0x097511b9... copied from mainnet), holding 1 ETH
     O   an Ownbit 2-of-3 wallet with fixed owners (0xb7edb5d7... copied from mainnet), holding 1 ETH: every approval is a signature
     H   WETH (copied from mainnet): unwrapping pays the account with `transfer`, which gives its code 2,300 gas
+    F   FoMo3D Long (copied from mainnet, with our account in the place of a real player): withdraw refuses a caller with code
     P   a UNI permit signed before migration and submitted after
-Run after starting a chain (see README.md). Choose with ONLY=G, W, O, H or P."""
+Run after starting a chain (see README.md). Choose with ONLY=G, W, O, H, F or P."""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mainnet import *
-ETH = 10**18; only = os.environ.get("ONLY", "GWOHP"); sink = Account("st-sink"); sink.fund(0.01)
+ETH = 10**18; only = os.environ.get("ONLY", "GWOHFP"); sink = Account("st-sink"); sink.fund(0.01)
 bal = lambda a: int(rpc("eth_getBalance", [a if isinstance(a, str) else hx(a), "latest"]), 16)
 def as_account(a, target, data):   # a migrated account acts: one frame transaction signed by the new key
     return send(frame_tx(a, [pq_frame(KEY, PK), verify_frame(), F.frame(F.SENDER, 0, target, 300_000, 250_000, data)], [(0, pqp)])[0])
@@ -95,6 +96,23 @@ if "H" in only:
     check("H2", "migrated account whose code writes storage when paid: unwrapping fails, the WETH stays wrapped", rc and statuses(rc) == [1, 1, 0] and weth(u2.addr) == half, err or "frames %s" % statuses(rc))
     rc, err = as_account(u2, T, sel("transfer(address,uint256)") + w32(sink.addr) + w32(half))
     check("H3", "the same account can still send the WETH away as a token", rc and statuses(rc) == [1] * 3 and weth(sink.addr) == half, err or "gas %d" % int(rc["gasUsed"], 16))
+
+if "F" in only:
+    print("\nFoMo3D Long: only an account without code may withdraw"); FOMO, PLAYER = "0xa62142888aba8370742be823c1782d17a0389da1", "0x788c77f0dc39f1688ddf0b2731be0f0fc0a8ef56"
+    u1, u2 = Account("st-fomo-plain"), Account("st-fomo-migrated"); u1.fund(); u2.fund(); wd = sel("withdraw()")
+    al = main("eth_createAccessList", [{"from": PLAYER, "to": FOMO, "data": hx(wd)}, "latest"])["accessList"]
+    slots = become(al, addr(PLAYER), u2.addr)   # both accounts stand in the place of one real player; the winnings are paid to the first
+    for a, d in become(al, addr(PLAYER), u1.addr).items(): slots.setdefault(a, {}).update(d)
+    clone(al, slots, {FOMO: 14 * ETH}); G_ = CLONES[FOMO]; migrate(u2)
+    def legacy(a, to, value, data, gas_limit):
+        body = [nonce(a.addr), int(rpc("eth_gasPrice", []), 16) * 2 + 10**9, gas_limit, to, value, data]; v, r, s = ecsign(a.priv, k(F.rlp(body + [CHAIN, 0, 0]))); return send(F.rlp(body + [CHAIN * 2 + 35 + v, r, s]))
+    try: rpc("eth_call", [{"from": u2.hex, "to": hx(G_), "data": hx(wd)}, "latest"]); r = "paid"
+    except RuntimeError as e: r = str(e)
+    check("F1", "migrated account: withdraw refuses it, because it has code (simulated)", "humans only" in r, r)
+    rc, err = as_account(u2, G_, wd); check("F2", "migrated account: the same call in a frame transaction signed by the new key fails", rc and statuses(rc) == [1, 1, 0], err or "frames %s" % statuses(rc))
+    before = bal(u1.addr); rc, err = legacy(u1, G_, 0, wd, 600_000); got = (bal(u1.addr) - before) / ETH
+    check("F3", "plain account in the same place: withdraw pays the winnings", rc and rc["status"] == "0x1" and got > 1, err or "%.2f ETH received" % got)
+    legacy(u1, funder().addr if not DEV else bytes.fromhex(DEV[2:]), bal(u1.addr) - ETH // 100, b"", 21_000)   # give the test ETH back
 
 if "P" in only:
     print("\nUNI permit signed before migration"); UNI = "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984"; u = Account("st-permit"); u.fund(); SP = bytes.fromhex("22" * 20)
