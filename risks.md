@@ -18,6 +18,7 @@ One scenario where funds lock, funds are lost, a function is lost, the user is m
 | [R-12](#R-12) | The stack is built against another revision | transaction-stuck |
 | [R-13](#R-13) | A chain runs only part of the scope | funds-lost |
 | [R-14](#R-14) | Migrated without frames, the new key was never proved | funds-locked |
+| [R-15](#R-15) | A call relayed for a migrated account is treated as a contract's | funds-lost |
 
 ### <a id="R-1"></a>R-1 The delegate accepts only the account's own ECDSA key
 
@@ -251,3 +252,22 @@ Reproduced locally: the transaction used 67,665 gas, the code reads `0xef0101 ||
 **Prevention**
 
 C-9.1, W-9.3. With a delegate that verifies the signature in contract code, the same transaction ends with the key stored (377,952 gas). Same outcome as [R-3](#R-3), reached by another road.
+
+### <a id="R-15"></a>R-15 A call relayed for a migrated account is treated as a contract's
+
+`loss: funds-lost` · `steps: 8`
+
+- **Prevented by:** apps, wallet-interface
+- **Source:** Our own run on hegota-devnet-0 and a local chain (localnet/prefix_flow.py, D1 to D5), against Optimism's L1StandardBridge and OptimismPortal copied from mainnet
+
+**Scenario**
+
+Some contracts treat their caller as a user's account in two cases only: the caller is the transaction's origin, or its code is 23 bytes starting with `0xef0100`. A migrated account's code starts with `0xef0101`. When the account sends its own frame transaction it is the origin and nothing changes. When someone else submits (a relayer, an ERC-4337 bundler, a sponsor calling into the account) and the account's code makes the call, the contract takes it for a contract.
+
+Reproduced: the same account, called by a third party, deposits through the bridge and through the portal while it is delegated (`0xef0100`). After it migrates, the bridge refuses the deposit, and the portal accepts it and credits, on the other chain, the account's aliased address instead of the account.
+
+The registry of pq-chain-analysis counted 1,847 contract codes that hold this prefix and left them out of its scope.
+
+**Prevention**
+
+A-8.3 on the contract's side. Until contracts change, a wallet sends such calls in the account's own frame transaction and never through a relay.

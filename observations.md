@@ -15,6 +15,7 @@ One thing an analysis of a real stack showed. No team is named when it describes
 | [O-9](#O-9) | Clients return frame receipts in different shapes | unclear-requirement |
 | [O-10](#O-10) | A transaction that can never be valid is pooled by one client and refused by another | failed-scenario |
 | [O-11](#O-11) | Through a contract, EIP-8151 behaves as written, vouching included | works |
+| [O-12](#O-12) | A network includes transactions that break the public mempool rules | unclear-requirement |
 
 ### <a id="O-1"></a>O-1 A delegate that authorizes only the account's own key
 
@@ -169,3 +170,18 @@ Our own run, on a local chain and on hegota-devnet-0. A verifier contract that a
 **Consequence**
 
 The three effects apps have to plan for are confirmed by execution on the devnet: the fixed-gas break on fork day, the loss of the signature on migration, and vouching as a way out limited to the account's own transaction. A relayed signature, the common way permits are used, cannot be vouched.
+
+### <a id="O-12"></a>O-12 A network includes transactions that break the public mempool rules
+
+`date: 2026-12-16` · `domain: tooling` · `kind: unclear-requirement`
+
+- **Leads to:** [C-5.4](requirements.md#C-5.4), [G-4](gaps.md#G-4), [Q-7](open-questions.md#Q-7)
+
+**Observed**
+
+Our own run (localnet/mempool_flow.py). Seven frame transactions, each valid for consensus and each breaking one rule of EIP-8141's Validation Trace Rules, were sent to a local go-ethereum node and to hegota-devnet-0, with one control. The local node refused all seven at submission and named the rule. The devnet refused one (execution limits of the validation prefix above 100,000) and included the other six: state limits above 500,000, `TIMESTAMP`, `NUMBER`, `GAS` not followed by a call, a storage read outside the sender, and `EXTCODESIZE` of an address without code. The devnet's RPC is load-balanced; asked for its client it answered Nimbus.
+
+**Consequence**
+
+A wallet team that tests its validation code on the devnet learns nothing about these rules: code that would not be relayed on a public network is included there. Today the only way to check is to submit to a node of the one client that enforces them and read its error string.
+

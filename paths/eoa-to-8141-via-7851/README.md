@@ -274,6 +274,7 @@ What changes after migration: message signing, rotating the delegate, and what a
 
 - [A-8.1](../../requirements.md#A-8.1) Check account code first, then ask the account *(Proposed)*
 - [A-8.2](../../requirements.md#A-8.2) Budget the new ecrecover price *(Derived)*
+- [A-8.3](../../requirements.md#A-8.3) Recognise a migrated account wherever a delegated one is recognised *(Proposed)*
 
 **Can go wrong**
 

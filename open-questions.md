@@ -94,6 +94,8 @@ What does `isValidSignature` verify for a post-quantum account: a leanSPHINCS si
 
 Logins, orders and permits all rest on message signatures. Two wallets that answer differently split app support.
 
+What our runs add (results, S1 to S3 and K5): a signature verified in contract code works and costs about 390,000 gas per check; the same signature is a valid transaction proof if the signed value is a signature hash, so messages must be wrapped; a delegate that reads a frame claim cannot be asked by `eth_call`; and the reference account of pq-contracts has no `isValidSignature` at all.
+
 ### <a id="Q-6"></a>Q-6 When should a wallet vouch?
 
 `status: open`
@@ -120,7 +122,7 @@ It is the only way a migrated account can still use an immutable contract that c
 
 The trace rules reject a call to an address that uses an EIP-7702 delegation, and EIP-7851 says pools should treat a `0xef0101` account as having mutable code. The `VERIFY` frame of a migrated account targets exactly such an account. The Policy Summary allows a dependency on the sender's code. Do clients relay these transactions?
 
-On 2026-12-14 the transactions of migrated accounts were relayed and included on hegota-devnet-0. That answers the question for that network on that day; it does not show what each client's pool does.
+On 2026-12-16 a local go-ethereum node accepted them and refused seven transactions that each broke one trace rule, while hegota-devnet-0 included six of those seven ([O-12](observations.md#O-12)). On 2026-12-14 the transactions of migrated accounts were relayed and included on hegota-devnet-0. That answers the question for that network on that day; it does not show what each client's pool does.
 
 **Why it matters**
 

@@ -1,6 +1,6 @@
 """Helpers for running the test flow on a local chain: RPC, secp256k1 signing, a small EVM assembler, the TEST
 delegate, and transaction builders. Test code: the keys are derived from fixed strings and the delegate is not a wallet."""
-import json, os, sys, time, urllib.request
+import json, os, sys, time, urllib.request, urllib.error
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import flow as F
@@ -8,7 +8,8 @@ URL = os.environ.get("RPC_URL", "http://127.0.0.1:8545")
 RUN = str(int(time.time()))    # fresh test accounts on every run
 def rpc(m, p):
     req = urllib.request.Request(URL, json.dumps({"jsonrpc": "2.0", "id": 1, "method": m, "params": p}).encode(), {"content-type": "application/json", "user-agent": "curl/8"})
-    r = json.load(urllib.request.urlopen(req, timeout=30))
+    try: r = json.load(urllib.request.urlopen(req, timeout=30))
+    except urllib.error.HTTPError as e: raise RuntimeError("HTTP %d from the node: %s" % (e.code, e.read()[:200].decode("utf-8", "replace")))   # some nodes answer a failed call this way
     if "error" in r: raise RuntimeError(r["error"].get("message", str(r["error"])))
     return r["result"]
 def wait(h):

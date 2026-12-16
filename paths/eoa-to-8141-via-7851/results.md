@@ -18,17 +18,18 @@ Each run uses the real contract: its code and the storage the call reads are cop
 | 5 | A smart wallet the account owns | Safe 1.4.1, one owner, then two owners | **Kept.** The owner's signature is refused; the owner calls the Safe itself with its new key. With two migrated owners, one approves the hash on chain and the other executes: two transactions, about 1,000,000 gas | G1 to G6 |
 | 6 | A wallet with fixed signers, where a signer sends and another co-signs | BitGo-style 2 of 3 (`0x097511b9…`), 1 ETH | **Kept while one signer has not migrated. Locked once all have.** A migrated signer can send, not co-sign | W1 to W6 |
 | 6b | A wallet with fixed signers, where every approval is a signature | Ownbit 2 of 3 (`0xb7edb5d7…`), 1 ETH | **Locked at the second migration**, with one owner still on a plain account. A migrated owner has no way to act | O1 to O4 |
-| 7 | An exit that needs the holder's own signature: an escrow dispute, an airdrop claim, a payment channel | Not run | Expected: locked or lost, unless the contract has another exit | |
+| 7 | An exit that needs the holder's own signature: an escrow dispute, an airdrop claim, a payment channel | CoordinationPaymentChannels (`0x2f06f0df…`), two keepers with 0.01 WETH staked each | **Locked.** The plain keeper withdraws; the migrated one is refused on both exits (`ECDSA: invalid signature`), and the coordinator cannot start one for it | Y1 to Y3 |
 | 8 | A contract that gives `ecrecover` a fixed amount of gas | Our own verifier only (E2) | **Breaks for everyone on fork day**, migrated or not | E2 |
 | 9 | A call sent with a gas limit that was just enough | Not run | Expected: fails until the sender raises the limit | |
 | 10 | A contract that pays the account with `transfer` or `send` (2,300 gas) | WETH `withdraw` | **Depends on the wallet's code.** It now runs on every payment: if it only returns, unwrapping works; if it writes storage, unwrapping fails and the WETH can only leave as a token | H1 to H3 |
-| 11 | A contract that pays out only to a caller without code | FoMo3D Long `withdraw`, our account in the place of a real player with 13.49 ETH of winnings | **Locked.** The plain account is paid; the migrated one is refused for having code. No signature is involved, so this holds with or without EIP-8151 | F1 to F3 |
+| 11 | A contract that pays out only to a caller without code | FoMo3D Long `withdraw`, our account in the place of a real player with 13.49 ETH of winnings | **Locked.** The plain account is paid; the migrated one is refused for having code. No signature is involved, so this holds with or without EIP-8151 | N1 to N3 |
+| 12 | A contract that treats a caller as an account only when it is the origin or its code starts with `0xef0100` | Optimism's L1StandardBridge and OptimismPortal | **Fine when the account sends its own frame transaction. Wrong when someone else submits** and the account's code makes the call: the bridge refuses the deposit, and the portal accepts it but credits the account's aliased address on the other chain. Comes from EIP-7851, with or without EIP-8151 | D1 to D5 |
 
 ### Limits
 
 - Only the storage a call reads is copied, at a new address. It is the real code, not a fork of mainnet. For row 11 the slots of a real player are rewritten to our address.
 - The account's code is our test delegate, not a wallet's.
-- Rows 7 and 9 need state we could not build with our own keys (a listed claim, a counterparty, a real sender's limits). The largest fixed-gas contract known pays only on an oracle's proof, so row 8 has no real contract behind it yet.
+- Row 9 needs a real sender's gas limits. The largest fixed-gas contract known pays only on an oracle's proof, so row 8 has no real contract behind it yet. In row 7 the coordinator is our own key, written into the copy.
 - Categories and examples are taken from [ethereum/pq-chain-analysis](https://github.com/ethereum/pq-chain-analysis), study `eip-8151-impact`.
 
 ### Check ids
@@ -37,7 +38,8 @@ Each run uses the real contract: its code and the storage the call reads are cop
 |---|---|
 | U1 to U7 | `localnet/user_assets_flow.py` |
 | R1 to R4 | `localnet/mainnet_contracts_flow.py` |
-| G, W, O, H, F, P | `localnet/stakes_flow.py` |
+| G, W, O, H, N, Y, P | `localnet/stakes_flow.py` |
+| D1 to D5 | `localnet/prefix_flow.py` |
 
 ## <a id="flow"></a>Test flow
 
@@ -139,7 +141,47 @@ A verifier contract that checks `ecrecover(...) == signer`, tested before and af
 
 #### Real contracts and what the user holds
 
-USDC, Permit2, UNI, stETH, WETH, FoMo3D Long, a Safe and two fixed-signer wallets, copied from mainnet and tested with a plain and a migrated account: see [stakes.md](#stakes) (checks U, R, G, W, O, H, F, P).
+USDC, Permit2, UNI, stETH, WETH, FoMo3D Long, a Safe and two fixed-signer wallets, copied from mainnet and tested with a plain and a migrated account: see [stakes.md](#stakes) (checks U, R, G, W, O, H, N, Y, D, P).
+
+#### Message signatures
+
+Run on a local chain and on hegota-devnet-0 on 2026-12-16 ([`localnet/message_flow.py`](../../localnet/message_flow.py)). Open question: [Q-5](../../open-questions.md#Q-5).
+
+| # | Do | Result | Entry |
+|---|---|---|---|
+| S1 | Ask for a signature of a bare 32-byte value that is the signature hash of a transaction; check it with `isValidSignature`, then use it as the proof of that transaction | Accepted as a message, and the transaction is included. One leanSPHINCS signature serves both | [INV-14](wallet-guide.md#invariants) |
+| S2 | After inclusion, pass the transaction's proof to `isValidSignature` with its signature hash | `0x1626ba7e`. Every transaction publishes one valid message signature | [C-5.6](../../requirements.md#C-5.6) |
+| S2b | The same proof for the hash as `personal_sign` prefixes it | Refused | [W-8.1](../../requirements.md#W-8.1) |
+| S3 | `eth_call` to `isValidSignature` on a delegate that reads a frame claim instead of verifying in code | Error: the frame instructions halt outside a frame transaction. An app that checks a login off chain cannot ask this account | [C-5.6](../../requirements.md#C-5.6) |
+
+#### Contracts written by others
+
+The account and the migrator of [argotorg/pq-contracts](https://github.com/argotorg/pq-contracts) at `60460fe`, deployed as published, in its classic Solidity, Fe and Core Solidity builds. Run on a local chain and on hegota-devnet-0 on 2026-12-16 ([`localnet/pq_contracts_flow.py`](../../localnet/pq_contracts_flow.py)).
+
+| # | Do | Result |
+|---|---|---|
+| K1 | One type 4 transaction: delegate to their migrator, which stores the key and executes `SETSELFDELEGATE` | Migrated in all three builds, about 178,000 gas. The key is stored without being proved ([R-14](../../risks.md#R-14)) |
+| K2 | A frame transaction signed by the new key | Approved by their account, all three builds |
+| K3 | A frame transaction with only a secp256k1 proof of the old key | Not approved. The local node refuses it; the devnet accepts it and never includes it |
+| K4 | The account holds 100 USDC, migrates, sends 40 | 60 and 40 |
+| K5 | A USDC `permit` signed by the new key | Refused: this account has no `isValidSignature`. A wallet's account needs one ([C-5.6](../../requirements.md#C-5.6)) |
+
+#### The public mempool rules, one by one
+
+Each transaction is valid for consensus and breaks one relay rule of [C-5.4](../../requirements.md#C-5.4), from its own migrated account ([`localnet/mempool_flow.py`](../../localnet/mempool_flow.py)). Run on 2026-12-16. The local node is go-ethereum; the devnet's RPC is load-balanced and named itself Nimbus when asked.
+
+| # | Rule broken | Local node | hegota-devnet-0 |
+|---|---|---|---|
+| V0 | None (control) | Included | Included |
+| V1 | Execution limits of the validation prefix above 100,000 | Refused: prefix exceeds gas limit | Refused: prefix exceeds the node's limit |
+| V2 | State limits of the validation prefix above 500,000 | Refused: prefix exceeds gas limit | Included |
+| V3 | `TIMESTAMP` in validation code | Refused | Included |
+| V4 | `NUMBER` in validation code | Refused: banned opcode | Included |
+| V5 | `GAS` not followed by a call | Refused | Included |
+| V6 | A call to a contract that reads its own storage | Refused: foreign storage read | Included |
+| V7 | `EXTCODESIZE` of an address without code | Refused: empty nested target | Included |
+
+The rules are relay rules, so inclusion on the devnet does not break consensus. It does mean a wallet cannot use the devnet to learn whether its validation code passes them: one client's node is the only checker today ([G-4](../../gaps.md#G-4), [O-12](../../observations.md#O-12)).
 
 #### Chains that run only part of the scope
 

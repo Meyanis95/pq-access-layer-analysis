@@ -1056,6 +1056,7 @@ On a local chain, send a transfer with a secp256k1 proof frame limited to 3,100:
 | [A-2.1](#A-2.1) | Offer a path that does not need the user's ECDSA signature | 2 | proposed | review |
 | [A-8.1](#A-8.1) | Check account code first, then ask the account | 8 | proposed | review |
 | [A-8.2](#A-8.2) | Budget the new ecrecover price | 8 | derived | review |
+| [A-8.3](#A-8.3) | Recognise a migrated account wherever a delegated one is recognised | 8 | proposed | review |
 
 ### <a id="A-2.1"></a>A-2.1 Offer a path that does not need the user's ECDSA signature
 
@@ -1114,3 +1115,24 @@ Every call to `ecrecover` is given at least 6,100 gas for a cold recovered addre
 **How to check**
 
 Today, by reading the code: search every call to address `0x01` and every signature library for a fixed gas amount. On the devnet: a transaction through the app's signature check succeeds with a cold signer.
+
+### <a id="A-8.3"></a>A-8.3 Recognise a migrated account wherever a delegated one is recognised
+
+`step: 8` · `kind: rule` · `status: proposed` · `variant: both` · `checkable: review`
+
+- **Source:** Our own run (localnet/prefix_flow.py, D1 to D5)
+- **Verify:** Code review: every place that tests an account's code for the prefix `0xef0100`
+- **Linked:** [R-15](risks.md#R-15)
+
+Code that treats a caller or a signer as a user's account when its code is an EIP-7702 delegation (`0xef0100 || address`) treats the EIP-7851 form (`0xef0101 || address`) the same way.
+
+**Detail**
+
+- Both are 23 bytes. They differ in the third byte.
+- A test on `msg.sender == tx.origin` is not affected: under EIP-8141 a migrated account that sends its own frame transaction is the origin.
+- An immutable contract cannot add the second prefix. Its users have to call it directly.
+
+**How to check**
+
+Search the code for `ef0100` and for a code length of 23. For each test found, name what happens to a caller whose code starts with `0xef0101`. A caller that is refused, or handled as a contract, is a finding.
+

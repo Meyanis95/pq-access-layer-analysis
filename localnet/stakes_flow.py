@@ -4,16 +4,22 @@
     W   a BitGo-style 2-of-3 wallet with fixed signers (0x097511b9... copied from mainnet), holding 1 ETH
     O   an Ownbit 2-of-3 wallet with fixed owners (0xb7edb5d7... copied from mainnet), holding 1 ETH: every approval is a signature
     H   WETH (copied from mainnet): unwrapping pays the account with `transfer`, which gives its code 2,300 gas
-    F   FoMo3D Long (copied from mainnet, with our account in the place of a real player): withdraw refuses a caller with code
+    N   FoMo3D Long (copied from mainnet, with our account in the place of a real player): withdraw refuses a caller with code
+    Y   CoordinationPaymentChannels (copied from mainnet): a staked amount leaves only with the keeper's own signature
     P   a UNI permit signed before migration and submitted after
-Run after starting a chain (see README.md). Choose with ONLY=G, W, O, H, F or P."""
+Run after starting a chain (see README.md). Choose with ONLY=G, W, O, H, N, Y or P."""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mainnet import *
-ETH = 10**18; only = os.environ.get("ONLY", "GWOHFP"); sink = Account("st-sink"); sink.fund(0.01)
+ETH = 10**18; only = os.environ.get("ONLY", "GWOHNYP"); sink = Account("st-sink"); sink.fund(0.01)
 bal = lambda a: int(rpc("eth_getBalance", [a if isinstance(a, str) else hx(a), "latest"]), 16)
 def as_account(a, target, data):   # a migrated account acts: one frame transaction signed by the new key
     return send(frame_tx(a, [pq_frame(KEY, PK), verify_frame(), F.frame(F.SENDER, 0, target, 300_000, 250_000, data)], [(0, pqp)])[0])
+def legacy_tx(a, to, value, data, gas_limit=300_000):   # an ordinary transaction signed by the account's ECDSA key
+    body = [nonce(a.addr), int(rpc("eth_gasPrice", []), 16) * 2 + 10**9, gas_limit, to, value, data]; v, r, s = ecsign(a.priv, k(F.rlp(body + [CHAIN, 0, 0]))); return send(F.rlp(body + [CHAIN * 2 + 35 + v, r, s]))
+def reverts(frm, c, data):
+    try: rpc("eth_call", [{"from": frm, "to": hx(c), "data": hx(data)}, "latest"]); return ""
+    except RuntimeError as e: return str(e)
 def relay(c, data): rc = pay(c, 0, data, 1_000_000); return rc["status"] == "0x1"
 def would(frm, c, data):
     try: rpc("eth_call", [{"from": frm, "to": hx(c), "data": hx(data)}, "latest"]); return True
@@ -97,7 +103,7 @@ if "H" in only:
     rc, err = as_account(u2, T, sel("transfer(address,uint256)") + w32(sink.addr) + w32(half))
     check("H3", "the same account can still send the WETH away as a token", rc and statuses(rc) == [1] * 3 and weth(sink.addr) == half, err or "gas %d" % int(rc["gasUsed"], 16))
 
-if "F" in only:
+if "N" in only:
     print("\nFoMo3D Long: only an account without code may withdraw"); FOMO, PLAYER = "0xa62142888aba8370742be823c1782d17a0389da1", "0x788c77f0dc39f1688ddf0b2731be0f0fc0a8ef56"
     u1, u2 = Account("st-fomo-plain"), Account("st-fomo-migrated"); u1.fund(); u2.fund(); wd = sel("withdraw()")
     al = main("eth_createAccessList", [{"from": PLAYER, "to": FOMO, "data": hx(wd)}, "latest"])["accessList"]
@@ -108,11 +114,29 @@ if "F" in only:
         body = [nonce(a.addr), int(rpc("eth_gasPrice", []), 16) * 2 + 10**9, gas_limit, to, value, data]; v, r, s = ecsign(a.priv, k(F.rlp(body + [CHAIN, 0, 0]))); return send(F.rlp(body + [CHAIN * 2 + 35 + v, r, s]))
     try: rpc("eth_call", [{"from": u2.hex, "to": hx(G_), "data": hx(wd)}, "latest"]); r = "paid"
     except RuntimeError as e: r = str(e)
-    check("F1", "migrated account: withdraw refuses it, because it has code (simulated)", "humans only" in r, r)
-    rc, err = as_account(u2, G_, wd); check("F2", "migrated account: the same call in a frame transaction signed by the new key fails", rc and statuses(rc) == [1, 1, 0], err or "frames %s" % statuses(rc))
+    check("N1", "migrated account: withdraw refuses it, because it has code (simulated)", "humans only" in r, r)
+    rc, err = as_account(u2, G_, wd); check("N2", "migrated account: the same call in a frame transaction signed by the new key fails", rc and statuses(rc) == [1, 1, 0], err or "frames %s" % statuses(rc))
     before = bal(u1.addr); rc, err = legacy(u1, G_, 0, wd, 600_000); got = (bal(u1.addr) - before) / ETH
-    check("F3", "plain account in the same place: withdraw pays the winnings", rc and rc["status"] == "0x1" and got > 1, err or "%.2f ETH received" % got)
+    check("N3", "plain account in the same place: withdraw pays the winnings", rc and rc["status"] == "0x1" and got > 1, err or "%.2f ETH received" % got)
     legacy(u1, funder().addr if not DEV else bytes.fromhex(DEV[2:]), bal(u1.addr) - ETH // 100, b"", 21_000)   # give the test ETH back
+
+if "Y" in only:
+    print("\nCoordinationPaymentChannels: a stake that leaves only with the keeper's own signature"); CPC, WETH9 = "0x2f06f0df5433fd9ed67845ef6bcc1f50be4117a6", "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+    k1, k2, coord = Account("st-keeper-plain"), Account("st-keeper-migrated"), Account("st-coordinator"); k1.fund(); k2.fund(); amt = ETH // 100
+    clone([{"address": WETH9, "storageKeys": []}, {"address": CPC, "storageKeys": []}], {CPC: {hx(w32(2)): w32(coord.addr)}}); C_, T_ = CLONES[CPC], CLONES[WETH9]   # slot 2: the coordinator, here our key
+    num = lambda c, fn, a: int(rpc("eth_call", [{"to": hx(c), "data": hx(sel(fn) + w32(a))}, "latest"]), 16)
+    for x in (k1, k2):   # each keeper wraps ETH and stakes it, as a plain account
+        rs = [legacy_tx(x, T_, amt, b"", 400_000), legacy_tx(x, T_, 0, sel("approve(address,uint256)") + w32(C_) + w32(amt), 400_000), legacy_tx(x, C_, 0, sel("stake(uint256)") + w32(amt), 800_000)]; assert all(r and r["status"] == "0x1" for r, e in rs), [(r or {}).get("status", e) for r, e in rs]
+    assert num(C_, "stakedAmount(address)", k1.addr) == amt == num(C_, "stakedAmount(address)", k2.addr), "the stake was not taken"
+    def commitment(kp):   # the keeper and the coordinator sign the channel's last state, marked for instant withdrawal
+        data = b"INSTANT".ljust(32, b"\0"); eh = k(b"\x19Ethereum Signed Message:\n32" + k(w32(kp.addr) + w32(0) + w32(1) + w32(0) + w32(160) + w32(7) + data))
+        return w32(32) + w32(kp.addr) + w32(0) + w32(1) + w32(0) + w32(224) + w32(288) + w32(416) + w32(7) + data + w32(65) + sig65(kp, eh) + bytes(31) + w32(65) + sig65(coord, eh) + bytes(31)
+    T7 = "((address,uint256,uint256,uint256,bytes,bytes,bytes))"; instant = lambda kp: sel("executeInstantWithdrawal" + T7) + commitment(kp); timelocked = lambda kp: sel("initiateTimelockedWithdrawal" + T7) + commitment(kp)
+    rc, err = legacy_tx(k1, C_, 0, instant(k1)); check("Y1", "plain keeper: withdraws its stake with its own signature and the coordinator's", rc and rc["status"] == "0x1" and num(T_, "balanceOf(address)", k1.addr) == amt and num(C_, "stakedAmount(address)", k1.addr) == 0, err or "")
+    migrate(k2); rc, err = as_account(k2, C_, instant(k2))
+    check("Y2", "migrated keeper, same call in a frame transaction: refused, the stake stays in the contract", rc and statuses(rc) == [1, 1, 0] and num(C_, "stakedAmount(address)", k2.addr) == amt, err or reverts(k2.hex, C_, instant(k2)))
+    r1, r2 = reverts(k2.hex, C_, timelocked(k2)), reverts(coord.hex, C_, timelocked(k2))
+    check("Y3", "the other exit, a timelocked withdrawal, is refused too, started by the keeper or by the coordinator", bool(r1) and bool(r2), "keeper: %s | coordinator: %s" % (r1[-45:], r2[-52:]))
 
 if "P" in only:
     print("\nUNI permit signed before migration"); UNI = "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984"; u = Account("st-permit"); u.fund(); SP = bytes.fromhex("22" * 20)

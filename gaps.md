@@ -8,11 +8,11 @@ One thing that has to exist and does not, specified well enough for its owner to
 | [G-2](#G-2) | Classify an account and pre-check a delegate | missing |
 | [G-3](#G-3) | Frame transactions in the main libraries, at the devnet's format | in-progress |
 | [G-4](#G-4) | Check a validation prefix against the public mempool rules | missing |
-| [G-5](#G-5) | A Solidity library for the frame instructions | missing |
+| [G-5](#G-5) | A Solidity library for the frame instructions | in-progress |
 | [G-6](#G-6) | Sponsor the first transaction of an account that holds no ETH | missing |
 | [G-7](#G-7) | A leanSPHINCS signer for wallets and devices | in-progress |
 | [G-8](#G-8) | Node RPC for frame transactions | in-progress |
-| [G-9](#G-9) | Compiler support for the new instructions | missing |
+| [G-9](#G-9) | Compiler support for the new instructions | in-progress |
 | [G-10](#G-10) | An index of which contracts have recovered an address with ecrecover | missing |
 | [G-11](#G-11) | Find the contracts that store an address as signer, owner or operator | missing |
 | [G-12](#G-12) | The class of a contract and its way out, by code hash, for a program to read | missing |
@@ -166,11 +166,11 @@ A node method with the same result (for example `debug_validateFrameTransaction`
 
 ### <a id="G-5"></a>G-5 A Solidity library for the frame instructions
 
-`where: contract-library` · `status: missing`
+`where: contract-library` · `status: in-progress`
 
 - **Blocks:** [C-5.1](requirements.md#C-5.1), [C-5.2](requirements.md#C-5.2)
-- **Exists in:** one public gist (`Frame.sol`, 2026-12-11) and an abstract contract in a community library on the older format; a test delegate written in raw assembly in localnet/lib.py of this repository
-- **Tracking:** none
+- **Exists in:** draft compiler branches for classic Solidity, Fe and Core Solidity, with example contracts in argotorg/pq-contracts; we deployed that repository's published account and migrator bytecode and ran them (results, K1 to K5), and did not build the compilers; the built-in members of the classic Solidity draft (`tx.hasclaim`, `tx.approve`) stand in for a library
+- **Tracking:** argotorg/solidity#17416, argotorg/fe#2141 and argotorg/solcore-rs#216, all drafts; read 2026-12-16
 
 **What is missing**
 
@@ -279,11 +279,11 @@ eth_estimateFrameGas(tx)   → [{ execution, state }, ...]   // one entry per fr
 
 ### <a id="G-9"></a>G-9 Compiler support for the new instructions
 
-`where: compiler` · `status: missing`
+`where: compiler` · `status: in-progress`
 
 - **Blocks:** [C-5.1](requirements.md#C-5.1), [C-5.7](requirements.md#C-5.7)
-- **Exists in:** custom solc builds referenced by individual authors; a test delegate written in raw assembly in localnet/lib.py of this repository
-- **Tracking:** none
+- **Exists in:** draft compiler branches for classic Solidity, Fe and Core Solidity, with example contracts in argotorg/pq-contracts; we deployed that repository's published account and migrator bytecode and ran them (results, K1 to K5), and did not build the compilers
+- **Tracking:** argotorg/solidity#17416, argotorg/fe#2141 and argotorg/solcore-rs#216, all drafts; read 2026-12-16
 
 **What is missing**
 

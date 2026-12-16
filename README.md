@@ -11,7 +11,7 @@ Still WIP. Where things stand and what is left to do: [PM.md](PM.md).
 
 ## Use it
 
-- **If you build a wallet:** [what a wallet has to do](paths/eoa-to-8141-via-7851/wallet-guide.md): thirteen invariants, what to look up for an account before proposing a migration, and what the user keeps.
+- **If you build a wallet:** [what a wallet has to do](paths/eoa-to-8141-via-7851/wallet-guide.md): fourteen invariants, what to look up for an account before proposing a migration, and what the user keeps.
 - **What we ran:** [the results](paths/eoa-to-8141-via-7851/results.md): how value is held in real mainnet contracts and what migration does to each, and the flow to test an implementation against.
 - **Read the path:** [paths/eoa-to-8141-via-7851](paths/eoa-to-8141-via-7851/README.md). One migration, nine steps, what each domain must do and what can go wrong.
 - **Check your stack:** open your domain's table in [requirements.md](requirements.md) and fill it in.
