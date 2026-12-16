@@ -2,12 +2,14 @@
 
     G   a Safe 1.4.1 (proxy and singleton copied from mainnet) with the user as its only owner, holding 1 ETH
     W   a BitGo-style 2-of-3 wallet with fixed signers (0x097511b9... copied from mainnet), holding 1 ETH
+    O   an Ownbit 2-of-3 wallet with fixed owners (0xb7edb5d7... copied from mainnet), holding 1 ETH: every approval is a signature
+    H   WETH (copied from mainnet): unwrapping pays the account with `transfer`, which gives its code 2,300 gas
     P   a UNI permit signed before migration and submitted after
-Run after starting a chain (see README.md). Choose one with ONLY=G, W or P."""
+Run after starting a chain (see README.md). Choose with ONLY=G, W, O, H or P."""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mainnet import *
-ETH = 10**18; only = os.environ.get("ONLY", "GWP"); sink = Account("st-sink"); sink.fund(0.01)
+ETH = 10**18; only = os.environ.get("ONLY", "GWOHP"); sink = Account("st-sink"); sink.fund(0.01)
 bal = lambda a: int(rpc("eth_getBalance", [a if isinstance(a, str) else hx(a), "latest"]), 16)
 def as_account(a, target, data):   # a migrated account acts: one frame transaction signed by the new key
     return send(frame_tx(a, [pq_frame(KEY, PK), verify_frame(), F.frame(F.SENDER, 0, target, 300_000, 250_000, data)], [(0, pqp)])[0])
@@ -35,6 +37,13 @@ if "G" in only:
     check("G3", "owner migrated, calls the Safe itself with its new key: the Safe pays", rc and statuses(rc) == [1] * 3 and bal(S) == before - ETH // 10, err or "gas %d" % int(rc["gasUsed"], 16))
     h = safe_hash(ETH // 10); blob = PK + pq.sign(h); csig = w32(o.addr) + w32(65) + b"\x00" + w32(len(blob)) + blob
     print("G4   info a contract signature of the new key, submitted by anyone (Safe 1.4.1 asks the owner with the older isValidSignature(bytes,bytes)):", "accepted" if would("0x" + "11" * 20, S, execd(ETH // 10, csig)) else "refused with this test delegate, which answers only isValidSignature(bytes32,bytes)")
+    # two owners, both migrated: neither can sign, so one approves the hash on chain and the other executes
+    o1, o2 = sorted((Account("st-safe-o1"), Account("st-safe-o2")), key=lambda x: x.addr); o1.fund(); o2.fund(); two = w32(2); del CLONES[PROXY]
+    clone([{"address": PROXY, "storageKeys": [hx(w32(0))]}], {PROXY: {m(one, 2): w32(o1.addr), m(o1.addr, 2): w32(o2.addr), m(o2.addr, 2): one, hx(w32(3)): two, hx(w32(4)): two, hx(w32(5)): w32(0)}})
+    S = CLONES[PROXY]; assert pay(S, ETH)["status"] == "0x1"; migrate(o1); migrate(o2); h = safe_hash(ETH // 10); both = b"".join(w32(x.addr) + w32(0) + b"\x01" for x in (o1, o2))
+    check("G5", "two owners, both migrated; before any approval the Safe refuses the second owner", not would(o2.hex, S, execd(ETH // 10, both)))
+    rc1, err1 = as_account(o1, S, sel("approveHash(bytes32)") + h); before = bal(S); rc, err = as_account(o2, S, execd(ETH // 10, both))
+    check("G6", "the first owner approves the hash on chain, the second executes, each with its new key: the Safe pays", rc1 and rc and statuses(rc1) == [1] * 3 and statuses(rc) == [1] * 3 and bal(S) == before - ETH // 10, err1 or err or "gas %d + %d" % (int(rc1["gasUsed"], 16), int(rc["gasUsed"], 16)))
 
 if "W" in only:
     print("\nBitGo-style wallet, 2 of 3 fixed signers"); WALLET = "0x097511b9af934c6acb44ba110c24783f57fb4cbb"
@@ -58,6 +67,34 @@ if "W" in only:
     check("W5", "B and C migrated; B or C sends, co-signed by A (the last plain signer): still possible", would(B.hex, W, send_multisig(A, 1, prefixed)) and would(C.hex, W, send_multisig(A, 1, prefixed)))
     migrate(A); before = bal(W); pairs = [(s, c) for s in (A, B, C) for c in (A, B, C) if s is not c]
     check("W6", "all three migrated: none of the six sender and co-signer pairs can move the funds. They are locked", not any(would(s.hex, W, send_multisig(c, 1, prefixed)) for s, c in pairs) and bal(W) == before, "%.1f ETH left in the wallet" % (bal(W) / ETH))
+
+if "O" in only:
+    print("\nOwnbit wallet, 2 of 3 fixed owners, every approval a signature"); OWNBIT = "0xb7edb5d79c1cde621f0ad0bdd01cfe85e017d60f"
+    A, B, C = (Account("st-o-" + x) for x in "abc"); [x.fund() for x in (A, B, C)]; base = int.from_bytes(k(w32(1)), "big")   # slots: 0 isOwner, 1 owners, 2 required, 3 spendNonce
+    clone([{"address": OWNBIT, "storageKeys": []}], {OWNBIT: {hx(w32(1)): w32(3), hx(w32(2)): w32(2), **{hx(w32(base + i)): w32(x.addr) for i, x in enumerate((A, B, C))}, **{hx(k(w32(x.addr) + w32(0))): w32(1) for x in (A, B, C)}}})
+    O = CLONES[OWNBIT]; assert pay(O, ETH)["status"] == "0x1" and bal(O) == ETH, "the wallet did not take the deposit"
+    def spend(signers, value=ETH // 10):
+        n = int(rpc("eth_call", [{"to": hx(O), "data": hx(sel("getSpendNonce()"))}, "latest"]), 16)
+        h = k(b"\x19Ethereum Signed Message:\n32" + k(O + sink.addr + w32(value) + w32(n))); sigs = [ecsign(x.priv, h) for x in signers]; arr = lambda xs: w32(len(xs)) + b"".join(w32(x) for x in xs); q = 32 * (len(sigs) + 1)
+        return sel("spend(address,uint256,uint8[],bytes32[],bytes32[],bytes)") + w32(sink.addr) + w32(value) + w32(192) + w32(192 + q) + w32(192 + 2 * q) + w32(192 + 3 * q) + arr([v for v, r, s in sigs]) + arr([r for v, r, s in sigs]) + arr([s for v, r, s in sigs]) + w32(0)
+    before = bal(O); ok = relay(O, spend([A, B])); check("O1", "before: owners A and B sign, anyone submits: the wallet pays", ok and bal(O) == before - ETH // 10)
+    migrate(A); before = bal(O); ok = relay(O, spend([A, B])); check("O2", "A migrated; signed by A and B: refused", not ok and bal(O) == before)
+    ok = relay(O, spend([B, C])); check("O3", "A migrated; signed by B and C (both plain): the wallet pays", ok and bal(O) == before - ETH // 10)
+    migrate(B); before = bal(O); sets = [[A, B], [A, C], [B, C], [A, B, C]]
+    check("O4", "A and B migrated, C plain: no set of signatures is accepted, from any sender. The funds are locked with one owner still plain", not any(would(f, O, spend(x)) for x in sets for f in (A.hex, B.hex, C.hex, "0x" + "11" * 20)) and bal(O) == before, "%.1f ETH left in the wallet" % (bal(O) / ETH))
+
+if "H" in only:
+    print("\nWETH: unwrapping pays the account with 2,300 gas"); WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"; u1, u2 = Account("st-weth-1"), Account("st-weth-2"); u1.fund(); u2.fund(); half = ETH // 100
+    clone([{"address": WETH, "storageKeys": []}], {WETH: {hx(k(w32(x.addr) + w32(3))): w32(half) for x in (u1, u2)}}); T = CLONES[WETH]; assert pay(T, 2 * half)["status"] == "0x1"
+    weth = lambda a: int(rpc("eth_call", [{"to": hx(T), "data": hx(sel("balanceOf(address)") + w32(a))}, "latest"]), 16)
+    migrate(u1); rc, err = as_account(u1, T, sel("withdraw(uint256)") + w32(half))
+    check("H1", "migrated account whose code does nothing on a plain payment: it unwraps its WETH", rc and statuses(rc) == [1] * 3 and weth(u1.addr) == 0, err or "gas %d" % int(rc["gasUsed"], 16))
+    D2, _ = deploy(asm(SRC.replace("stop: STOP", "stop: 0x01 0x01 SSTORE STOP")))   # the same delegate, but it writes one storage slot when paid
+    rc, err = type4(u2, SEL_MIGRATE + w32(D2) + PK + pq.sign(k(w32(CHAIN) + w32(u2.addr)))); assert rc and rc["status"] == "0x1" and code(u2.hex) == "0xef0101" + D2.hex(), err
+    rc, err = as_account(u2, T, sel("withdraw(uint256)") + w32(half))
+    check("H2", "migrated account whose code writes storage when paid: unwrapping fails, the WETH stays wrapped", rc and statuses(rc) == [1, 1, 0] and weth(u2.addr) == half, err or "frames %s" % statuses(rc))
+    rc, err = as_account(u2, T, sel("transfer(address,uint256)") + w32(sink.addr) + w32(half))
+    check("H3", "the same account can still send the WETH away as a token", rc and statuses(rc) == [1] * 3 and weth(sink.addr) == half, err or "gas %d" % int(rc["gasUsed"], 16))
 
 if "P" in only:
     print("\nUNI permit signed before migration"); UNI = "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984"; u = Account("st-permit"); u.fund(); SP = bytes.fromhex("22" * 20)

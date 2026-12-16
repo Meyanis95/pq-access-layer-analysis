@@ -1,6 +1,6 @@
 # Where we are
 
-Project notes: current state, what is left, what we are waiting on. Updated 2026-12-14.
+Project notes: current state, what is left, what we are waiting on. Updated 2026-12-16.
 
 ## State
 
@@ -30,11 +30,11 @@ From running, not from reading. The scripts write their results to `runs/` and `
 11. `SETSELFDELEGATE` halts in an account that is not delegated; two changes of delegate in one transaction end on the second, and storage is kept.
 12. A migration with no frame transaction and a proved key works: one EIP-7702 transaction, the leanSPHINCS signature verified in contract code, 377,952 gas against 532,054 for the frame variant ([C-9.1](requirements/C-9.1.md)). The Solidity verifier costs 17,966,699 gas to deploy, once.
 13. `isValidSignature` with the new key works through the same verifier; a direct call is estimated at 390,174 gas ([C-5.6](requirements/C-5.6.md)).
-14. Real mainnet code on the Hegotá chain ([stakes](paths/eoa-to-8141-via-7851/stakes.md)): a balance survives migration and moves with the new key (USDC); `permit` survives where the contract asks through ERC-1271 (USDC, Permit2) and is lost where it does not (UNI); a Safe owner must call the Safe itself; a wallet with fixed signers locks once all of them have migrated.
+14. Real mainnet code on the Hegotá chain ([stakes](paths/eoa-to-8141-via-7851/stakes.md)): a balance survives migration and moves with the new key (USDC); `permit` survives where the contract asks through ERC-1271 (USDC, Permit2) and is lost where it does not (UNI); a Safe owner must call the Safe itself; a wallet with fixed signers locks once all of them have migrated, or at the second migration of three when every approval is a signature (Ownbit). stETH `permit` is lost: it passes 65 bytes to ERC-1271. Unwrapping WETH pays with 2,300 gas, so it works only if the wallet's code does almost nothing when paid. All of it ran on hegota-devnet-0.
 
 ## To do
 
-- [ ] Run the stakes not covered yet: an exit that needs the holder's signature (escrow, airdrop claim), a real fixed-gas contract, tight sender gas limits, a signed order. Run the stakes flows on hegota-devnet-0.
+- [ ] Run the stakes not covered yet: an exit that needs the holder's signature (escrow, airdrop claim), a real fixed-gas contract, tight sender gas limits, a signed order, a contract that caps the gas of its call to `isValidSignature`.
 - [ ] Get feedback from wallet teams. 
 - [ ] Decide whether to cut the requirements that only restate an EIP and link to the EIP instead.
 - [ ] Name a maintainer and a contact for results shared privately.

@@ -98,7 +98,7 @@ A verifier contract that checks `ecrecover(...) == signer`, tested before and af
 
 ### Real contracts and what the user holds
 
-USDC, Permit2, UNI, a Safe and a fixed-signer wallet, copied from mainnet and tested with a plain and a migrated account: see [stakes.md](stakes.md) (checks U, R, G, W, P).
+USDC, Permit2, UNI, stETH, WETH, a Safe and two fixed-signer wallets, copied from mainnet and tested with a plain and a migrated account: see [stakes.md](stakes.md) (checks U, R, G, W, O, H, P).
 
 ### Chains that run only part of the scope
 

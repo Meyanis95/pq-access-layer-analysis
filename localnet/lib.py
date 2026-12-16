@@ -76,7 +76,7 @@ def pay(to, value=0, data=b"", gas_limit=400_000):
         tx = {"from": DEV, "value": hex(value), "data": hx(data), "gas": hex(gas_limit)}
         if to: tx["to"] = hx(to)
         return wait(rpc("eth_sendTransaction", [tx]))
-    f = funder(); price = int(rpc("eth_gasPrice", []), 16) * 2 + 10**9
+    f = funder(); price = int(float(os.environ["PAY_GAS_GWEI"]) * 10**9) if os.environ.get("PAY_GAS_GWEI") else int(rpc("eth_gasPrice", []), 16) * 2 + 10**9
     body = [int(rpc("eth_getTransactionCount", [f.hex, "pending"]), 16), price, gas_limit, to or b"", value, data]
     v, r, s = ecsign(f.priv, F.keccak(F.rlp(body + [CHAIN, 0, 0])))
     return wait(rpc("eth_sendRawTransaction", [hx(F.rlp(body + [CHAIN * 2 + 35 + v, r, s]))]))

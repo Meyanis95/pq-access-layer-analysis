@@ -44,7 +44,7 @@ python3 localnet/lib.py               # creates .cache/funder.key and prints its
 python3 localnet/run_flow.py
 ```
 
-A full run on the devnet used about 3.5 ETH at 30 gwei and took a quarter of an hour.
+A full run on the devnet used about 3.5 ETH at 30 gwei and took a quarter of an hour. The runs that copy mainnet contracts deploy up to 37 million gas per contract: with `FUND_ETH=0.06 MAX_FEE_ETH=0.03 PAY_GAS_GWEI=2.2` (the gas price of the day) one of them cost 0.15 to 0.3 ETH.
 
 The first run generates a leanSPHINCS key (about two minutes in pure Python) and caches it in `localnet/.cache/`. Each signature takes about 20 seconds; a full run needs seven. It prints one line per check and the gas of the main transactions.
 
@@ -58,8 +58,8 @@ The first run generates a leanSPHINCS key (about two minutes in pure Python) and
 | `eip8151_flow.py` | EIP-8151 through a signature-checking contract: fixed gas, before and after migration, vouching |
 | `contract_verified_flow.py` | Migration with no frame transaction and a key proved in contract code, then `isValidSignature`. Needs Foundry to compile the lean-sphincs verifier, and a block gas limit above 18 million (`--dev.gaslimit` on a local chain) |
 | `user_assets_flow.py` | A user with 100 USDC in the real USDC contract migrates and moves it |
-| `mainnet_contracts_flow.py` | `permit` on real UNI, USDC and Permit2, with a plain and a migrated signer |
-| `stakes_flow.py` | A Safe 1.4.1, a fixed-signer wallet and a pending permit, before and after their signers migrate |
+| `mainnet_contracts_flow.py` | `permit` on real UNI, USDC, Permit2 and stETH, with a plain and a migrated signer |
+| `stakes_flow.py` | A Safe 1.4.1, two fixed-signer wallets, WETH and a pending permit, before and after their signers migrate |
 | `mainnet.py`, `verified.py` | Shared: copy a mainnet contract to the test chain (`MAINNET_RPC`); the Solidity verifier and the delegate that calls it |
 | `other_chains_flow.py` | Outside the main path: `SETSELFDELEGATE` from an account that is not delegated, migration with no frame transaction, two changes of delegate in one transaction |
 

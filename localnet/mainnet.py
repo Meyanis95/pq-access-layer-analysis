@@ -20,9 +20,11 @@ def clone(access_list, extra={}):
         if a not in CLONES and c != "0x":
             todo[a] = (bytes.fromhex(c[2:]), {key: bytes.fromhex(main("eth_getStorageAt", [a, key, "latest"])[2:]).rjust(32, b"\0") for key in e["storageKeys"]})
             todo[a][1].update(extra.get(a, {}))
-    names = lambda a, other: addr(other) in todo[a][0] or any(v[12:] == addr(other) for v in todo[a][1].values())
-    while todo:
-        a = next(x for x in todo if not any(names(x, o) for o in todo if o != x)); runtime, slots = todo.pop(a); init = b""
+    stores = lambda a, other: any(v[12:] == addr(other) for v in todo[a][1].values())
+    names = lambda a, other: addr(other) in todo[a][0] or stores(a, other)
+    free = lambda f: next((x for x in todo if not any(f(x, o) for o in todo if o != x)), None)
+    while todo:   # two contracts that name each other: the one that names the other only in its code goes first, unrewritten
+        a = free(names) or free(stores) or next(iter(todo)); runtime, slots = todo.pop(a); init = b""
         for src, dst in CLONES.items(): runtime = runtime.replace(addr(src), dst)
         for key, v in slots.items():
             if v[12:] in map(addr, CLONES) and v[:12] == bytes(12): v = bytes(12) + CLONES[hx(v[12:])]
