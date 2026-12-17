@@ -24,6 +24,7 @@ Each run uses the real contract: its code and the storage the call reads are cop
 | 10 | A contract that pays the account with `transfer` or `send` (2,300 gas) | WETH `withdraw` | **Depends on the wallet's code.** It now runs on every payment: if it only returns, unwrapping works; if it writes storage, unwrapping fails and the WETH can only leave as a token | H1 to H3 |
 | 11 | A contract that pays out only to a caller without code | FoMo3D Long `withdraw`, our account in the place of a real player with 13.49 ETH of winnings | **Locked.** The plain account is paid; the migrated one is refused for having code. No signature is involved, so this holds with or without EIP-8151 | N1 to N3 |
 | 12 | A contract that treats a caller as an account only when it is the origin or its code starts with `0xef0100` | Optimism's L1StandardBridge and OptimismPortal | **Fine when the account sends its own frame transaction. Wrong when someone else submits** and the account's code makes the call: the bridge refuses the deposit, and the portal accepts it but credits the account's aliased address on the other chain. Comes from EIP-7851, with or without EIP-8151 | D1 to D5 |
+| 13 | Receiving an ERC-721 or ERC-1155 token | Pudgy Penguins (ERC-721) and Parallel Alpha (ERC-1155), our account in the place of a real holder | **Depends on the wallet's code.** These contracts call a receiver function on any recipient with code. Without it, `safeTransferFrom` is refused, and an ERC-1155 token cannot be received at all; with it, both arrive. Holding and sending are not affected. Comes from having code, with or without EIP-8151 | T1 to T5 |
 
 ### Limits
 
@@ -38,7 +39,7 @@ Each run uses the real contract: its code and the storage the call reads are cop
 |---|---|
 | U1 to U7 | `localnet/user_assets_flow.py` |
 | R1 to R4 | `localnet/mainnet_contracts_flow.py` |
-| G, W, O, H, N, Y, P | `localnet/stakes_flow.py` |
+| G, W, O, H, N, Y, T, P | `localnet/stakes_flow.py` |
 | D1 to D5 | `localnet/prefix_flow.py` |
 
 ## <a id="flow"></a>Test flow
@@ -141,7 +142,7 @@ A verifier contract that checks `ecrecover(...) == signer`, tested before and af
 
 #### Real contracts and what the user holds
 
-USDC, Permit2, UNI, stETH, WETH, FoMo3D Long, a Safe and two fixed-signer wallets, copied from mainnet and tested with a plain and a migrated account: see [stakes.md](#stakes) (checks U, R, G, W, O, H, N, Y, D, P).
+USDC, Permit2, UNI, stETH, WETH, FoMo3D Long, a Safe and two fixed-signer wallets, copied from mainnet and tested with a plain and a migrated account: see [stakes.md](#stakes) (checks U, R, G, W, O, H, N, Y, T, D, P).
 
 #### Message signatures
 

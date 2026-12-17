@@ -106,4 +106,5 @@ Row numbers are those of [what the user holds](results.md#stakes).
 - Rows 6, 6b, 7 and 11 are where funds lock. Row 6b locks earliest: one signer who migrates a personal account can be the one that does it. The wallet has to find them before the user confirms, and no tool lists them today ([G-1](../../gaps.md#G-1), [R-4](../../risks.md#R-4), [R-5](../../risks.md#R-5)).
 - Row 12 matters when someone else submits for the account (a relayer, an ERC-4337 bundler): the call is then treated as a contract's. A frame transaction sent by the account itself is not affected ([R-15](../../risks.md#R-15)).
 - Row 10 is a rule for the wallet's code: what runs on a plain payment must fit in 2,300 gas.
+- Row 13 is another: the code must answer `onERC721Received`, `onERC1155Received` and `onERC1155BatchReceived`, or the user cannot be sent most tokens of these kinds.
 - Row 5 depends on the version: Safe 1.4.1 asks an owner with code through the older `isValidSignature(bytes,bytes)`, which our test delegate does not answer. A wallet's code needs both forms to sign for a Safe without sending the transaction itself.

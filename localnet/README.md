@@ -59,7 +59,7 @@ The first run generates a leanSPHINCS key (about two minutes in pure Python) and
 | `contract_verified_flow.py` | Migration with no frame transaction and a key proved in contract code, then `isValidSignature`. Needs Foundry to compile the lean-sphincs verifier, and a block gas limit above 18 million (`--dev.gaslimit` on a local chain) |
 | `user_assets_flow.py` | A user with 100 USDC in the real USDC contract migrates and moves it |
 | `mainnet_contracts_flow.py` | `permit` on real UNI, USDC, Permit2 and stETH, with a plain and a migrated signer |
-| `stakes_flow.py` | A Safe 1.4.1, two fixed-signer wallets, WETH, a contract that pays only callers without code, a payment channel that needs the holder's signature, and a pending permit, before and after their signers migrate |
+| `stakes_flow.py` | A Safe 1.4.1, two fixed-signer wallets, WETH, a contract that pays only callers without code, a payment channel that needs the holder's signature, an ERC-721 and an ERC-1155, and a pending permit, before and after their signers migrate |
 | `prefix_flow.py` | Optimism's bridge and portal, which recognise a delegated account by the prefix `0xef0100`, called by a migrated account |
 | `message_flow.py` | What one leanSPHINCS signature is good for: a message, a transaction proof, and `isValidSignature` by `eth_call` |
 | `pq_contracts_flow.py` | The migration with the account and migrator of argotorg/pq-contracts, as published. Needs that repository cloned into `.cache/` (the script says how) |

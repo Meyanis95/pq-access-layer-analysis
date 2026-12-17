@@ -6,12 +6,13 @@
     H   WETH (copied from mainnet): unwrapping pays the account with `transfer`, which gives its code 2,300 gas
     N   FoMo3D Long (copied from mainnet, with our account in the place of a real player): withdraw refuses a caller with code
     Y   CoordinationPaymentChannels (copied from mainnet): a staked amount leaves only with the keeper's own signature
+    T   an ERC-721 (Pudgy Penguins) and an ERC-1155 (Parallel Alpha), copied from mainnet: receiving a token calls the account's code
     P   a UNI permit signed before migration and submitted after
-Run after starting a chain (see README.md). Choose with ONLY=G, W, O, H, N, Y or P."""
+Run after starting a chain (see README.md). Choose with ONLY=G, W, O, H, N, Y, T or P."""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mainnet import *
-ETH = 10**18; only = os.environ.get("ONLY", "GWOHNYP"); sink = Account("st-sink"); sink.fund(0.01)
+ETH = 10**18; only = os.environ.get("ONLY", "GWOHNYTP"); sink = Account("st-sink"); sink.fund(0.01)
 bal = lambda a: int(rpc("eth_getBalance", [a if isinstance(a, str) else hx(a), "latest"]), 16)
 def as_account(a, target, data):   # a migrated account acts: one frame transaction signed by the new key
     return send(frame_tx(a, [pq_frame(KEY, PK), verify_frame(), F.frame(F.SENDER, 0, target, 300_000, 250_000, data)], [(0, pqp)])[0])
@@ -137,6 +138,32 @@ if "Y" in only:
     check("Y2", "migrated keeper, same call in a frame transaction: refused, the stake stays in the contract", rc and statuses(rc) == [1, 1, 0] and num(C_, "stakedAmount(address)", k2.addr) == amt, err or reverts(k2.hex, C_, instant(k2)))
     r1, r2 = reverts(k2.hex, C_, timelocked(k2)), reverts(coord.hex, C_, timelocked(k2))
     check("Y3", "the other exit, a timelocked withdrawal, is refused too, started by the keeper or by the coordinator", bool(r1) and bool(r2), "keeper: %s | coordinator: %s" % (r1[-45:], r2[-52:]))
+
+if "T" in only:
+    print("\nERC-721 and ERC-1155: receiving calls the account's code"); NFT, MULTI = "0xbd3531da5cf5857e7cfaa92426877b022e612cf8", "0x76be3b62873462d2142405439777e971754e8e77"
+    TOKEN = int(os.environ.get("NFT_ID", "100")); HOLDER, ID = "0x60de9f1e06789eb1a4713e55f85c5f9a918f5aaa", 0x27e5   # a plain account that holds this ERC-1155 id on mainnet
+    owner = "0x" + main("eth_call", [{"to": NFT, "data": hx(sel("ownerOf(uint256)") + w32(TOKEN))}, "latest"])[-40:]; held = int(main("eth_call", [{"to": NFT, "data": hx(sel("balanceOf(address)") + w32(addr(owner)))}, "latest"]), 16)
+    assert int(main("eth_call", [{"to": MULTI, "data": hx(sel("balanceOf(address,uint256)") + w32(addr(HOLDER)) + w32(ID))}, "latest"]), 16) > 0 and held < 200, "the mainnet holder moved on: set another one"
+    # the delegate of verified.py, plus the three receiver functions: each returns its own selector
+    HOOKS = SRC.replace("DUP1 0x1626ba7e EQ @isvalid JUMPI", "DUP1 0x1626ba7e EQ @isvalid JUMPI\n    DUP1 0x150b7a02 EQ @hook JUMPI DUP1 0xf23a6e61 EQ @hook JUMPI DUP1 0xbc197c81 EQ @hook JUMPI") + "  hook: 0xe0 SHL 0x00 MSTORE 0x20 0x00 RETURN\n"
+    assert HOOKS.count("@hook") == 3; DH, _ = deploy(asm(HOOKS))
+    o = Account("st-token-owner"); o.fund(); m1, m2 = Account("st-token-m1"), Account("st-token-m2"); m1.fund(); m2.fund(); migrate(m1)
+    rc, err = type4(m2, SEL_MIGRATE + w32(DH) + PK + pq.sign(k(w32(CHAIN) + w32(m2.addr)))); assert rc and code(m2.hex) == "0xef0101" + DH.hex(), err
+    safe721 = lambda f, t: sel("safeTransferFrom(address,address,uint256)") + w32(f) + w32(t) + w32(TOKEN); plain721 = lambda f, t: sel("transferFrom(address,address,uint256)") + w32(f) + w32(t) + w32(TOKEN)
+    send1155 = lambda f, t: sel("safeTransferFrom(address,address,uint256,uint256,bytes)") + w32(f) + w32(t) + w32(ID) + w32(1) + w32(160) + w32(0)
+    al = main("eth_createAccessList", [{"from": owner, "to": NFT, "data": hx(safe721(addr(owner), bytes.fromhex("77" * 20)))}, "latest"])["accessList"]
+    al2 = main("eth_createAccessList", [{"from": HOLDER, "to": MULTI, "data": hx(send1155(addr(HOLDER), bytes.fromhex("77" * 20)))}, "latest"])["accessList"]
+    slots = become(al, addr(owner), o.addr, inner=held + 1)
+    for a_, d_ in become(al2, addr(HOLDER), o.addr, ids=[ID]).items(): slots.setdefault(a_, {}).update(d_)
+    clone([e for e in al + al2 if e["address"].lower() in (NFT, MULTI)], slots); N_, M_ = CLONES[NFT], CLONES[MULTI]
+    owns = lambda: "0x" + rpc("eth_call", [{"to": hx(N_), "data": hx(sel("ownerOf(uint256)") + w32(TOKEN))}, "latest"])[-40:]; has = lambda a: int(rpc("eth_call", [{"to": hx(M_), "data": hx(sel("balanceOf(address,uint256)") + w32(a) + w32(ID))}, "latest"]), 16)
+    assert owns() == o.hex and has(o.addr) > 0, "our account does not hold the tokens on the copy"
+    okk = lambda r: bool(r[0]) and r[0]["status"] == "0x1"
+    r = legacy_tx(o, N_, 0, safe721(o.addr, m1.addr), 600_000); check("T1", "ERC-721 safeTransferFrom to a migrated account whose code has no receiver function: refused", not okk(r) and owns() == o.hex, reverts(o.hex, N_, safe721(o.addr, m1.addr))[-60:])
+    r = legacy_tx(o, N_, 0, plain721(o.addr, m1.addr), 600_000); check("T2", "the same token with transferFrom, which asks nothing: received", okk(r) and owns() == m1.hex)
+    rc, err = as_account(m1, N_, safe721(m1.addr, m2.addr)); check("T3", "the migrated account sends it on, with safeTransferFrom, to a migrated account whose code has the receiver functions: received", rc and statuses(rc) == [1] * 3 and owns() == m2.hex, err or "gas %d" % int(rc["gasUsed"], 16))
+    r = legacy_tx(o, M_, 0, send1155(o.addr, m1.addr), 600_000); check("T4", "ERC-1155 transfer to the account without receiver functions: refused. ERC-1155 has no other way to transfer", not okk(r) and has(m1.addr) == 0, reverts(o.hex, M_, send1155(o.addr, m1.addr))[-70:])
+    r = legacy_tx(o, M_, 0, send1155(o.addr, m2.addr), 600_000); check("T5", "ERC-1155 transfer to the account with receiver functions: received", okk(r) and has(m2.addr) == 1)
 
 if "P" in only:
     print("\nUNI permit signed before migration"); UNI = "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984"; u = Account("st-permit"); u.fund(); SP = bytes.fromhex("22" * 20)

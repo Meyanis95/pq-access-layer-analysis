@@ -36,6 +36,7 @@ From running, not from reading. The scripts write their results to `runs/` and `
 17. One leanSPHINCS signature is both a message signature and a transaction proof when the signed value is a signature hash; a wallet must wrap every message ([INV-14](paths/eoa-to-8141-via-7851/wallet-guide.md#invariants)).
 18. The account and migrator published by argotorg/pq-contracts migrate an account and move its USDC in all three builds. The account has no `isValidSignature`, and the migrator stores the key without proving it.
 19. The public mempool rules are enforced by our local go-ethereum node, rule by rule, and not by hegota-devnet-0, which included six of seven rule-breaking transactions ([O-12](observations.md#O-12)).
+20. Receiving an ERC-721 or ERC-1155 token calls the account's code: without the receiver functions a migrated account is refused `safeTransferFrom` and every ERC-1155 transfer ([stakes](paths/eoa-to-8141-via-7851/results.md#stakes), row 13).
 
 ## To do
 

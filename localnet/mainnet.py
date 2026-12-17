@@ -39,16 +39,21 @@ def clone(access_list, extra={}, value={}):
         rc = pay(None, value.get(a, 0), init + runtime, 60_000_000)
         assert rc["status"] == "0x1" and code(rc["contractAddress"]) == hx(runtime) and addr(rc["contractAddress"]) == new[a], ("copy failed", a, rc["status"])
         CLONES[a] = new[a]; print("   copied %s: %d bytes, %d slots, %d gas" % (a, len(runtime), len(moved), int(rc["gasUsed"], 16)))
-def become(access_list, holder, ours):
-    """Extra slots that put `ours` in the place of a real mainnet `holder`: its entries in mappings keyed by address, and the slots that store its address."""
+def become(access_list, holder, ours, ids=(), inner=0):
+    """Extra slots that put `ours` in the place of a real mainnet `holder`: the slots that store its address, and its entries
+    in mappings keyed by its address, also one level down: map[holder][j] for j below `inner`, and map[id][holder] for `ids`."""
+    swap = {}
+    for i in range(64):
+        old, new = k(w32(holder) + w32(i)), k(w32(ours) + w32(i)); swap[hx(old)] = hx(new)
+        for j in range(inner): swap[hx(k(w32(j) + old))] = hx(k(w32(j) + new))
+        for t in ids: swap[hx(k(w32(holder) + k(w32(t) + w32(i))))] = hx(k(w32(ours) + k(w32(t) + w32(i))))
     extra = {}
     for e in access_list:
         a = e["address"].lower()
         for key in e["storageKeys"]:
             v = bytes.fromhex(main("eth_getStorageAt", [a, key, "latest"])[2:]).rjust(32, b"\0")
             if v[12:] == holder: extra.setdefault(a, {})[key] = v[:12] + ours
-            for i in range(64):
-                if key == hx(k(w32(holder) + w32(i))): extra.setdefault(a, {})[hx(k(w32(ours) + w32(i)))] = v
+            if key in swap: extra.setdefault(a, {})[swap[key]] = v
     return extra
 def sig65(acct, digest):
     v, r, s = ecsign(acct.priv, digest); return r.to_bytes(32, "big") + s.to_bytes(32, "big") + bytes([27 + v])
